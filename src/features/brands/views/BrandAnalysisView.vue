@@ -15,7 +15,7 @@ import { brandsApi } from '@/features/brands/api'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { useI18n } from '@/shared/utils/i18n'
 import { usePageActions } from '@/shared/composables/usePageActions'
-import { TERMINAL_STATUSES } from '@/features/brands/schemas'
+import { TERMINAL_STATUSES, parseAnalysisRun } from '@/features/brands/schemas'
 import PersonalityCards from '../components/PersonalityCards.vue'
 import BrandRadarChart from '../components/BrandRadarChart.vue'
 import BrandWheel from '../components/BrandWheel.vue'
@@ -65,7 +65,9 @@ const opKey = computed(() => `${brandUuid.value}:analysis`)
 
 const tracker = useJobTracker({
   startFn: () => startMutation.mutateAsync({}).then(r => r.data),
-  statusFn: (uuid: string) => brandsApi.getAnalysisRun(brandUuid.value, uuid).then(r => r.data),
+  // The same parse the one-off run query applies, so both sources have one shape.
+  statusFn: (uuid: string) =>
+    brandsApi.getAnalysisRun(brandUuid.value, uuid).then(r => parseAnalysisRun(r.data) ?? r.data),
   getStatus: (data: any) => data.status,
   getUuid: (data: any) => data.analysis_run_uuid,
   isTerminal: (status: string) => TERMINAL_STATUSES.has(status),
@@ -79,7 +81,11 @@ const tracker = useJobTracker({
   },
 })
 
-const runData = computed(() => existingRun.value ?? tracker.data.value)
+// QA8 (A9): while a run is in flight the tracker's poll is the freshest
+// snapshot and wins. The one-off query fetch used to take precedence, so the
+// progress label froze on whatever section was running at the first fetch and
+// never moved again until the whole analysis had finished.
+const runData = computed(() => tracker.data.value ?? existingRun.value)
 const isRunning = computed(() =>
   tracker.status.value === 'starting' || tracker.status.value === 'polling'
 )
@@ -222,6 +228,31 @@ const currentStage = computed(() => {
   return progressMessages.value[progressStepIndex.value] ?? ''
 })
 
+// QA8 (A9): sub-stage text of the first running section ("Competitors: 1 of 3").
+const currentStageDetail = computed(() => {
+  const statuses = sectionStatuses.value
+  if (!statuses) return ''
+  for (const section of ANALYSIS_SECTIONS) {
+    const entry = statuses[section]
+    if (entry?.status !== 'running' || !entry.detail) continue
+    const { step, done, total } = entry.detail
+    const counted = typeof done === 'number' && typeof total === 'number'
+    if (step === 'identify') return t('analysis.detail.identify')
+    if (step === 'analyze' && counted) return t('analysis.detail.competitorProgress', { done, total })
+    if (step === 'profiles' && counted) return t('analysis.detail.socialProgress', { done, total })
+    if (step === 'insights') return t('analysis.detail.insights')
+  }
+  return ''
+})
+
+const hasCoreResult = computed(() => Boolean(runData.value?.brand_profile))
+// QA8 (A9): the backend stores the core result on the run seconds after the
+// scan. Show it while the slower sections (competitors) are still running
+// instead of holding everything behind one loading animation.
+const showResults = computed(() =>
+  isCompleted.value || (isRunning.value && hasCoreResult.value),
+)
+
 const brandProfile = computed(() => runData.value?.brand_profile ?? null)
 const audienceInsights = computed(() => runData.value?.audience_insights ?? null)
 
@@ -320,9 +351,9 @@ setActions([
       </button>
     </div>
 
-    <!-- Running state -->
-    <div v-else-if="isRunning" class="max-w-2xl mx-auto text-center py-16 space-y-4">
-      <AiLoadingAnimation :message="t('analysis.runningTitle')" :description="currentStage" />
+    <!-- Running state (no readable result yet) -->
+    <div v-else-if="isRunning && !showResults" class="max-w-2xl mx-auto text-center py-16 space-y-4">
+      <AiLoadingAnimation :message="t('analysis.runningTitle')" :description="currentStageDetail || currentStage" />
       <ProgressIndicator
         :stages="progressStages"
         :current-index="progressStepIndex"
@@ -332,7 +363,7 @@ setActions([
       />
       <p class="text-xs text-muted-foreground">{{ t('analysis.runningHint') }}</p>
       <p v-if="analysisStuck" data-testid="analysis-stuck-hint" class="text-xs text-muted-foreground/70">
-        Still processing — this is taking longer than usual.
+        {{ t('analysis.stuckHint') }}
       </p>
     </div>
 
@@ -364,23 +395,26 @@ setActions([
       </button>
     </div>
 
-    <!-- Completed — results -->
-    <div v-else-if="isCompleted && runData" class="space-y-4">
+    <!-- Results: the complete analysis, or the core result while the rest runs (QA8 A9) -->
+    <div v-else-if="showResults && runData" class="space-y-4">
       <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <div class="h-10 w-10 rounded-xl bg-success/10 grid place-items-center">
-            <CheckCircle2 class="h-5 w-5 text-success" />
+          <div class="h-10 w-10 rounded-xl grid place-items-center" :class="isRunning ? 'bg-primary/10' : 'bg-success/10'">
+            <Loader2 v-if="isRunning" class="h-5 w-5 text-primary animate-spin" />
+            <CheckCircle2 v-else class="h-5 w-5 text-success" />
           </div>
           <div>
-            <div class="font-semibold">{{ t('analysis.completedTitle') }}</div>
+            <div class="font-semibold">{{ isRunning ? t('analysis.partialTitle') : t('analysis.completedTitle') }}</div>
             <div class="text-xs text-muted-foreground flex items-center gap-1">
               <Clock class="h-3 w-3" />
-              {{ new Date(runData.finished_at ?? runData.updated_at).toLocaleString() }}
+              <template v-if="isRunning">{{ currentStageDetail || currentStage }}</template>
+              <template v-else>{{ new Date(runData.finished_at ?? runData.updated_at).toLocaleString() }}</template>
             </div>
           </div>
         </div>
         <button
+          v-if="!isRunning"
           @click="retryAnalysis"
           data-loc="brands.analysis.re-analyze-btn"
           class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border/60 text-xs font-medium hover:bg-overlay-subtle transition"
@@ -388,6 +422,7 @@ setActions([
           <RefreshCw class="h-3.5 w-3.5" /> {{ t('analysis.reAnalyze') }}
         </button>
         <button
+          v-if="!isRunning"
           @click="handleExport"
           :disabled="isExporting"
           data-loc="brands.analysis.export-pdf-btn"
@@ -397,6 +432,19 @@ setActions([
           <Loader2 v-else class="h-3.5 w-3.5 animate-spin" />
           {{ isExporting ? t('analysis.exporting') : t('analysis.exportPdf') }}
         </button>
+      </div>
+
+      <!-- QA8 (A9): the core result is shown while slower sections are still running -->
+      <div
+        v-if="isRunning"
+        class="surface-card p-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+        data-testid="analysis-partial-banner"
+      >
+        <Loader2 class="h-4 w-4 text-primary animate-spin shrink-0" />
+        <span class="font-medium">{{ t('analysis.partialBanner') }}</span>
+        <span v-if="currentStage" class="text-muted-foreground text-xs">
+          {{ currentStage }}<template v-if="currentStageDetail"> · {{ currentStageDetail }}</template>
+        </span>
       </div>
 
       <!-- Tabs -->
@@ -481,7 +529,7 @@ setActions([
           <SocialPresenceRenderer :data="socialPresence" />
         </div>
         <div v-else class="surface-card p-5 text-center text-muted-foreground text-sm py-8">
-          {{ t('analysis.noData') }}
+          {{ isRunning ? t('analysis.sectionPending') : t('analysis.noData') }}
         </div>
       </div>
 
@@ -494,7 +542,7 @@ setActions([
           <AnalysisPayloadRenderer :data="audienceInsights" />
         </div>
         <div v-else class="surface-card p-5 md:col-span-2 text-center text-muted-foreground text-sm py-8">
-          {{ t('analysis.noData') }}
+          {{ isRunning ? t('analysis.sectionPending') : t('analysis.noData') }}
         </div>
       </div>
 
@@ -507,7 +555,7 @@ setActions([
           <CompetitiveAnalysisRenderer :data="competitiveAnalysis" />
         </div>
         <div v-else class="surface-card p-5 text-center text-muted-foreground text-sm py-8">
-          {{ t('analysis.noData') }}
+          {{ isRunning ? t('analysis.sectionPending') : t('analysis.noData') }}
         </div>
       </div>
 
@@ -520,7 +568,7 @@ setActions([
           <AnalysisPayloadRenderer :data="recommendations" />
         </div>
         <div v-if="!recommendations" class="surface-card p-5 md:col-span-2 text-center text-muted-foreground text-sm py-8">
-          {{ t('analysis.noData') }}
+          {{ isRunning ? t('analysis.sectionPending') : t('analysis.noData') }}
         </div>
       </div>
     </div>

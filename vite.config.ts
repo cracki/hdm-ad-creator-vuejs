@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
@@ -10,7 +10,15 @@ const version = pkg.version
 // QA5-تازه۶: the CI/CD-injected commit wins when present (the build machine
 // may not have git history, e.g. a docker build context or a shallow clone);
 // only then fall back to the local git rev-parse, "unknown" as the last resort.
-const envCommit = process.env.VITE_GIT_COMMIT?.trim()
+// QA8 (C58): SOURCE_COMMIT is what the deployment platform injects as a build
+// argument ("Source commit availability: Available during build"). A static
+// VITE_GIT_COMMIT set once by hand used to override it forever, so the footer
+// kept reporting a commit from four releases earlier.
+const envCommit = (
+  process.env.VITE_GIT_COMMIT ??
+  process.env.SOURCE_COMMIT ??
+  ''
+).trim()
 let commitHash = 'unknown'
 if (envCommit) {
   commitHash = envCommit
@@ -21,16 +29,36 @@ if (envCommit) {
     commitHash = 'unknown'
   }
 }
+const builtAt = new Date().toISOString()
+
+/**
+ * Emits `/version.json` next to the bundle so a release can be verified from
+ * outside (qa-remediation/verify_release.mjs) without reading the footer.
+ */
+function buildInfoPlugin(): Plugin {
+  return {
+    name: 'hdm-build-info',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({ version, commit: commitHash, builtAt }),
+      })
+    },
+  }
+}
 
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
     __APP_COMMIT__: JSON.stringify(commitHash),
-    __BUILD_INFO__: JSON.stringify({ commit: commitHash, builtAt: new Date().toISOString() }),
+    __BUILD_INFO__: JSON.stringify({ commit: commitHash, builtAt }),
   },
   plugins: [
     vue(),
     tailwindcss(),
+    buildInfoPlugin(),
   ],
   resolve: {
     alias: {

@@ -24,14 +24,24 @@ export type AnalysisSection = (typeof ANALYSIS_SECTIONS)[number]
 
 export type SectionState = 'completed' | 'current' | 'upcoming' | 'failed'
 
+export interface SectionDetail {
+  /** Sub-stage reported by the backend while the section runs. */
+  step?: string
+  done?: number
+  total?: number
+  current?: string
+}
+
 export interface SectionStatus {
   status: 'running' | 'completed' | 'failed'
   started_at?: string | null
   finished_at?: string | null
   error?: string | null
+  /** QA8 (A9): sub-stage progress (e.g. competitors analysed 1 of 3). */
+  detail?: SectionDetail
 }
 
-/** Section key → status. Extra/unknown section keys from the backend are allowed. */
+/** Key → status. Extra/unknown section keys from the backend are allowed. */
 export type SectionStatusMap = Record<string, SectionStatus>
 
 const VALID_SECTION_STATUSES = new Set(['running', 'completed', 'failed'])
@@ -52,12 +62,17 @@ export function extractSectionStatus(run: unknown): SectionStatusMap | null {
     const status = (value as Record<string, unknown>).status
     if (typeof status !== 'string' || !VALID_SECTION_STATUSES.has(status)) continue
     const entry = value as Record<string, unknown>
-    map[section as AnalysisSection] = {
+    const extracted: SectionStatus = {
       status: status as SectionStatus['status'],
       started_at: typeof entry.started_at === 'string' ? entry.started_at : null,
       finished_at: typeof entry.finished_at === 'string' ? entry.finished_at : null,
       error: typeof entry.error === 'string' ? entry.error : null,
     }
+    const rawDetail = entry.detail
+    if (rawDetail && typeof rawDetail === 'object' && !Array.isArray(rawDetail)) {
+      extracted.detail = rawDetail as SectionDetail
+    }
+    map[section as AnalysisSection] = extracted
   }
 
   return Object.keys(map).length > 0 ? map : null

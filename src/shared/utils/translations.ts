@@ -638,6 +638,15 @@ export const translations = {
   'analysis.progress.competitors': { en: 'Competitor analysis', ar: 'تحليل المنافسين', fa: 'تحلیل رقبا' },
   'analysis.progress.recommendations': { en: 'Recommendations', ar: 'التوصيات', fa: 'توصیه‌ها' },
   'analysis.progress.sectionError': { en: 'Step error', ar: 'خطأ في الخطوة', fa: 'خطای مرحله' },
+  // QA8 (A9): live sub-stage progress and the early core result
+  'analysis.stuckHint': { en: 'Still processing — this is taking longer than usual.', ar: 'لا يزال قيد المعالجة — يستغرق ذلك وقتًا أطول من المعتاد.', fa: 'هنوز در حال پردازش است — بیش از حد معمول طول کشیده است.' },
+  'analysis.partialTitle': { en: 'Core analysis is ready — remaining sections in progress', ar: 'التحليل الأساسي جاهز — الأقسام المتبقية قيد الإنجاز', fa: 'تحلیل اصلی آماده است — بخش‌های تکمیلی در حال انجام' },
+  'analysis.partialBanner': { en: 'The core result is ready. Competitors and social presence are still being analysed and will appear here.', ar: 'النتيجة الأساسية جاهزة. لا يزال تحليل المنافسين والحضور الاجتماعي جاريًا وسيظهر هنا.', fa: 'نتیجه‌ی اصلی آماده است. تحلیل رقبا و حضور اجتماعی هنوز در حال انجام است و به‌زودی به همین صفحه اضافه می‌شود.' },
+  'analysis.sectionPending': { en: 'This section is still being analysed.', ar: 'لا يزال يتم تحليل هذا القسم.', fa: 'این بخش هنوز در حال تحلیل است.' },
+  'analysis.detail.identify': { en: 'Finding competitors…', ar: 'جارٍ البحث عن المنافسين…', fa: 'در حال یافتن رقبا…' },
+  'analysis.detail.competitorProgress': { en: 'Analysing competitors {done} of {total}', ar: 'تحليل المنافسين {done} من {total}', fa: 'تحلیل رقبا {done} از {total}' },
+  'analysis.detail.socialProgress': { en: 'Analysing social profiles {done} of {total}', ar: 'تحليل ملفات التواصل الاجتماعي {done} من {total}', fa: 'تحلیل شبکه‌های اجتماعی {done} از {total}' },
+  'analysis.detail.insights': { en: 'Writing strategic insights…', ar: 'جارٍ كتابة الرؤى الاستراتيجية…', fa: 'در حال نوشتن بینش‌های استراتژیک…' },
 
   // Analysis brand personality visuals (MOM §4.3)
   'analysis.personality.title': { en: 'Brand Personality', ar: 'شخصية العلامة', fa: 'شخصیت برند' },

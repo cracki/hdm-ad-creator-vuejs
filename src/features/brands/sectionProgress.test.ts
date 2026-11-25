@@ -35,6 +35,17 @@ describe('extractSectionStatus', () => {
     expect(extractSectionStatus({ sections_status: { audience: { status: 'bogus' } } })).toBeNull()
     expect(extractSectionStatus({ sections_status: { audience: 'running' } })).toBeNull()
   })
+
+  it('passes sub-stage detail through and leaves the key out when absent (QA8 A9)', () => {
+    const statuses = extractSectionStatus({
+      sections_status: {
+        competitors: { status: 'running', detail: { step: 'analyze', done: 1, total: 3 } },
+        audience: { status: 'completed', detail: 'not-an-object' },
+      },
+    })!
+    expect(statuses.competitors.detail).toEqual({ step: 'analyze', done: 1, total: 3 })
+    expect('detail' in statuses.audience).toBe(false)
+  })
 })
 
 describe('sectionStageStates', () => {
