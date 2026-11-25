@@ -91,6 +91,7 @@ export const translations = {
   'newbrand.field.urlHint': { en: 'We\'ll scan your homepage, about, and product pages.', ar: 'سنفحص الصفحة الرئيسية ومن نحن وصفحات المنتجات.', fa: 'صفحه اصلی، درباره ما و صفحات محصول را اسکن می‌کنیم.' },
   'newbrand.field.company': { en: 'Company name', ar: 'اسم الشركة', fa: 'نام شرکت' },
   'newbrand.field.industry': { en: 'Industry', ar: 'الصناعة', fa: 'صنعت' },
+  'newbrand.field.selectIndustry': { en: 'Select industry', ar: 'اختر الصناعة', fa: 'صنعت را انتخاب کنید' },
   'newbrand.field.location': { en: 'Primary location', ar: 'الموقع الرئيسي', fa: 'مکان اصلی' },
   'newbrand.s2.h': { en: 'Brand identity', ar: 'هوية العلامة', fa: 'هویت برند' },
   'newbrand.s2.sub': { en: 'We\'ll use these to keep generated creative on-brand.', ar: 'سنستخدمها لإبقاء الإبداع المُنتج متوافقاً مع العلامة.', fa: 'از اینها برای حفظ هماهنگی خروجی‌های خلاقانه استفاده می‌کنیم.' },

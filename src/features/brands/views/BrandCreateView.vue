@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import Topbar from '@/layout/Topbar.vue'
 import BrandServicesManager from '../components/BrandServicesManager.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { industryLabel } from '@/shared/utils/labels'
 import { useToast } from '@/shared/composables/useToast'
 import { useIndustries, useCreateBrand, useUpdateBrand, useBrand, useBrandAssets, useBrandSocialMedia, useScanWebsite, useStartAnalysis } from '@/features/brands/queries'
 import { brandsApi } from '@/features/brands/api'
@@ -46,7 +47,7 @@ function clearLogo() {
 
 const router = useRouter()
 const route = useRoute()
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const toast = useToast()
 
 const isEdit = computed(() => route.name === 'brand-edit')
@@ -171,14 +172,16 @@ const scanRows = computed<ScanFieldRow[]>(() => {
 const industryCandidates = computed(() => scanResult.value?.detected.industry.value ?? [])
 
 // Auto-select the best detected industry once candidates and the industries list are both available.
-// Only HIGH-confidence candidates are auto-selected (QA: a wrong medium/low
-// guess like "Beauty & Personal Care" for a coaching brand misleads the user);
-// lower-confidence candidates stay as chips for manual review.
+// QA8 (A2): the scan's confidence is now read from how far the winning
+// industry leads the runner-up, so a HIGH or MEDIUM candidate is trusted and
+// pre-fills the field (it used to stay empty unless the match was "high",
+// which a slim lead never was). LOW candidates stay as chips for review.
 watch([industryCandidates, industries], ([candidates, list]) => {
   if (!candidates.length || !list?.length) return
   if (form.value.selected_industry_id) return // respect an explicit user choice
   const confident = candidates.find(
-    (c) => c.confidence === 'high' && list.some((i) => i.industry_uuid === c.industry_uuid),
+    (c) => (c.confidence === 'high' || c.confidence === 'medium')
+      && list.some((i) => i.industry_uuid === c.industry_uuid),
   )
   if (confident) {
     form.value.selected_industry_id = confident.industry_uuid
@@ -537,9 +540,9 @@ async function handleSubmit() {
             <label class="block">
               <span class="text-xs font-medium text-muted-foreground mb-1.5 block">{{ t('newbrand.field.industry') }}</span>
               <select v-model="form.selected_industry_id" data-loc="brands.create.industry-dropdown" class="w-full h-11 px-3 rounded-lg bg-overlay-subtle border border-border/70 text-sm outline-none focus:border-primary/60 transition" @change="markUserEdited('selected_industry_id')">
-                <option :value="null" disabled>Select industry</option>
+                <option :value="null" disabled>{{ t('newbrand.field.selectIndustry') }}</option>
                 <option v-for="ind in industries" :key="ind.industry_uuid" :value="ind.industry_uuid" class="bg-card">
-                  {{ ind.name }}
+                  {{ industryLabel(ind, lang) }}
                 </option>
               </select>
             </label>
@@ -635,7 +638,7 @@ async function handleSubmit() {
             <div class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
               <span class="text-muted-foreground shrink-0">{{ t('newbrand.row.industry') }}</span>
               <span class="font-medium truncate text-end">
-                {{ industries?.find((i: any) => i.industry_uuid === form.selected_industry_id)?.name || '—' }}
+                {{ industryLabel(industries?.find((i: any) => i.industry_uuid === form.selected_industry_id), lang) || '—' }}
               </span>
             </div>
             <div class="flex items-center justify-between gap-3 px-4 py-3 text-sm">

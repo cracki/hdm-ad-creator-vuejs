@@ -130,6 +130,8 @@ watch(
 
 // FA-15: default language + currency from the selected brand (once per
 // brand switch; user overrides win for the rest of the session).
+// QA8 (A15): the backend resolves the brand's market even when the location
+// is empty (a Persian site is an Iranian business) and sends its currency.
 watch(
   selectedBrand,
   (brand) => {
@@ -141,7 +143,11 @@ watch(
     }
     if (!currencyTouched.value) {
       const country = (brand.detected_country || '').trim()
-      const currency = country ? COUNTRY_CURRENCY[country] : undefined
+      const currency = (
+        brand.detected_currency ||
+        (country ? COUNTRY_CURRENCY[country] : undefined) ||
+        ''
+      ).trim()
       if (currency && (CURRENCIES as readonly string[]).includes(currency)) {
         budgetCurrency.value = currency
       }

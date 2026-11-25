@@ -1,6 +1,10 @@
 export interface Industry {
   industry_uuid: string
   name: string
+  /** QA8 T20: registry key and the name in each panel language (may be empty). */
+  slug?: string | null
+  name_fa?: string | null
+  name_ar?: string | null
 }
 
 export interface Brand {
@@ -28,9 +32,13 @@ export interface Brand {
    * FA-15: scan-detected site language ('en' | 'fa' | …) and canonical
    * country parsed from the brand location. Campaign forms default
    * language/currency from these instead of hard-coding English/USD.
+   * QA8: the country comes from the backend's market waterfall (location
+   * text, known city, the site's country domain, the site language), and
+   * `detected_currency` is that market's currency.
    */
   detected_language?: string | null
   detected_country?: string | null
+  detected_currency?: string | null
   created_at: string
   updated_at: string
 }

@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { VueQueryPlugin, QueryClient } from '@tanstack/vue-query'
 import BrandCreateView from './BrandCreateView.vue'
 import { brandsApi } from '@/features/brands/api'
+import { useI18n } from '@/shared/utils/i18n'
 import type { BrandScanResult, BrandScanDetected, Brand, ManagedBrandService } from '../types'
 
 vi.mock('@/features/brands/api', () => ({
@@ -633,5 +634,91 @@ describe('BrandCreateView — edit mode (QA Fix 4)', () => {
 
     expect(wrapper.find('[data-testid="brand-services-manager"]').exists()).toBe(false)
     expect(brandsApi.listManagedServices).not.toHaveBeenCalled()
+  })
+})
+
+describe('BrandCreateView — industry detection and names (QA8, A2 / B-5)', () => {
+  const { setLang } = useI18n()
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setLang('en')
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', name: 'brand-create', component: BrandCreateView },
+        { path: '/brands', component: { template: '<div />' } },
+        { path: '/brands/:brandUuid/analysis', name: 'brand-analysis', component: { template: '<div />' } },
+        { path: '/brands/:brandUuid/analysis/:runUuid', name: 'brand-analysis-run', component: { template: '<div />' } },
+      ],
+    })
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    vi.mocked(brandsApi.listIndustries).mockResolvedValue({
+      data: [
+        { industry_uuid: 'ind-tech', name: 'Technology / Software', slug: 'technology', name_fa: 'فناوری / نرم‌افزار', name_ar: 'التقنية / البرمجيات' },
+        { industry_uuid: 'ind-net', name: 'IT & Network Services', slug: 'it-network', name_fa: 'فناوری اطلاعات و شبکه', name_ar: null },
+        { industry_uuid: 'ind-other', name: 'Other' },
+      ],
+    })
+  })
+  afterEach(() => setLang('en'))
+
+  async function scanWithIndustry(confidence: 'high' | 'medium' | 'low') {
+    vi.mocked(brandsApi.scanWebsite).mockResolvedValue(
+      scanOf(
+        emptyDetection({
+          industry: {
+            value: [
+              { industry_uuid: 'ind-net', name: 'IT & Network Services', confidence, source: 'detected_industry' },
+            ],
+            confidence,
+            source: 'detected_industry',
+          },
+        }),
+      ),
+    )
+    const wrapper = await mountView()
+    await flushPromises()
+    await wrapper.find('[data-testid="website-url-input"]').setValue('https://example.ir')
+    await wrapper.find('[data-testid="scan-button"]').trigger('click')
+    await flushPromises()
+    return wrapper
+  }
+
+  it('pre-fills the industry from a medium-confidence detection, not only a high one', async () => {
+    const wrapper = await scanWithIndustry('medium')
+    expect((wrapper.find('select[data-loc="brands.create.industry-dropdown"]').element as HTMLSelectElement).value).toBe('ind-net')
+  })
+
+  it('leaves the field on its placeholder for a low-confidence detection', async () => {
+    const wrapper = await scanWithIndustry('low')
+    const select = wrapper.find('select[data-loc="brands.create.industry-dropdown"]').element as HTMLSelectElement
+    expect(select.value).toBe('Select industry')
+    expect(select.options[select.selectedIndex].disabled).toBe(true)
+  })
+
+  it('names the industries in the panel language, falling back to English', async () => {
+    setLang('fa')
+    const wrapper = await mountView()
+    await flushPromises()
+    const options = wrapper
+      .findAll('select[data-loc="brands.create.industry-dropdown"] option')
+      .map((option) => option.text())
+
+    expect(options[0]).toBe('صنعت را انتخاب کنید')
+    expect(options.slice(1)).toEqual(['فناوری / نرم‌افزار', 'فناوری اطلاعات و شبکه', 'Other'])
+  })
+
+  it('keeps English names on the English panel', async () => {
+    const wrapper = await mountView()
+    await flushPromises()
+    const options = wrapper
+      .findAll('select[data-loc="brands.create.industry-dropdown"] option')
+      .map((option) => option.text())
+
+    expect(options[0]).toBe('Select industry')
+    expect(options.slice(1)).toEqual(['Technology / Software', 'IT & Network Services', 'Other'])
   })
 })

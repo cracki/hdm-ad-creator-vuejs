@@ -498,6 +498,30 @@ describe('CampaignCreateView — FA-15 brand-derived defaults', () => {
     expect((currencySelect.element as HTMLSelectElement).value).toBe('IRT')
   })
 
+  it('uses the currency the backend resolved for the brand, even without a typed location (QA8, A15)', async () => {
+    // A Persian site with an empty location: the backend resolves the market
+    // (site domain, site language) and sends its currency. The form used to
+    // see "no country" and fall back to USD.
+    vi.mocked(brandsApi.list).mockResolvedValue({
+      data: [
+        {
+          ...brands[0],
+          location: '',
+          detected_language: 'fa',
+          detected_country: 'Iran',
+          detected_currency: 'IRT',
+        },
+      ] as never,
+    })
+    const wrapper = await mountView()
+    await flushPromises()
+
+    const currencySelect = wrapper.find('[data-testid="currency-select"]')
+    expect((currencySelect.element as HTMLSelectElement).value).toBe('IRT')
+    const langSelect = wrapper.find('[data-testid="campaign-language-select"]')
+    expect((langSelect.element as HTMLSelectElement).value).toBe('fa')
+  })
+
   it('keeps English/USD when the brand exposes no detection fields', async () => {
     vi.mocked(brandsApi.list).mockResolvedValue({ data: brands as never })
     const wrapper = await mountView()

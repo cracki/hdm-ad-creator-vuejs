@@ -762,3 +762,41 @@ describe('splitLocationParts — FA-07/FA-19 country-aware splitting', () => {
     expect(splitLocationParts('Tehran, IR')).toEqual({ country: 'Iran', city: 'Tehran' })
   })
 })
+
+describe('resolveTargetMarket — brand without a typed location (QA8, A19)', () => {
+  it('takes the country the backend resolved for the brand', () => {
+    const campaign = buildCampaign({
+      brand: {
+        brand_uuid: 'b1',
+        company_name: 'L',
+        website_url: 'https://mahaksoft.com',
+        location: '',
+        selected_industry: null,
+        detected_country: 'Iran',
+        detected_currency: 'IRT',
+      } as never,
+    })
+    expect(resolveTargetMarket(campaign)).toEqual({ country: 'Iran', city: '' })
+  })
+
+  it('still prefers what the location text says', () => {
+    const campaign = buildCampaign({
+      brand: {
+        brand_uuid: 'b1',
+        company_name: 'L',
+        website_url: 'https://example.ae',
+        location: 'Dubai, UAE',
+        selected_industry: null,
+        detected_country: 'Iran',
+      } as never,
+    })
+    expect(resolveTargetMarket(campaign)).toEqual({ country: 'UAE', city: 'Dubai' })
+  })
+
+  it('stays empty when nothing is known', () => {
+    const campaign = buildCampaign({
+      brand: { brand_uuid: 'b1', company_name: 'L', website_url: 'https://example.com', location: '', selected_industry: null, detected_country: null } as never,
+    })
+    expect(resolveTargetMarket(campaign)).toEqual({ country: '', city: '' })
+  })
+})

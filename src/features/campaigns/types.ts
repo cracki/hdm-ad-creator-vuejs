@@ -1007,6 +1007,10 @@ export interface TargetMarket {
  * show BOTH parts). FA-07/FA-19: splitting is country-aware (alias table,
  * Persian comma supported) — the country is the last token that IS a known
  * country; a city never lands in the country field.
+ *
+ * QA8 (A19): a brand with no typed location still has a country — the
+ * backend resolves the market from the site's domain and language
+ * (`brand.detected_country`) — so the form is pre-filled instead of empty.
  */
 export function resolveTargetMarket(campaign: Pick<Campaign, 'context_payload' | 'brand'> | null | undefined): TargetMarket {
   const tm = (campaign?.context_payload as { target_market?: { country?: unknown; city?: unknown } } | undefined)?.target_market
@@ -1018,9 +1022,12 @@ export function resolveTargetMarket(campaign: Pick<Campaign, 'context_payload' |
   }
   const brandLocation = campaign?.brand?.location?.trim()
   if (brandLocation) {
-    return splitLocationParts(brandLocation)
+    const split = splitLocationParts(brandLocation)
+    if (split.country || split.city) return split
   }
-  return { country: '', city: '' }
+  const resolvedCountry = (campaign?.brand as { detected_country?: string | null } | undefined)
+    ?.detected_country?.trim()
+  return { country: resolvedCountry || '', city: '' }
 }
 
 // ── Country-aware location splitting (FA-07/FA-19, mirrors core/utils/geo.py) ──
