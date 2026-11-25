@@ -207,6 +207,7 @@ const EXTRA_MISSING_STEP_LABELS: Record<string, TKey> = {
   ad_generation: 'adgen.title',
   visual: 'visual.title',
   review: 'steps.review',
+  ad_limits: 'review.adLimits',
 }
 
 /** Human label for a missing-step chip: known slug → localized step name. */

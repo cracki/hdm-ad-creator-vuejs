@@ -92,6 +92,11 @@ function submitReject() {
 }
 
 // ── Approve ───────────────────────────────────────────────
+/** The backend refusal for an ad outside its platform limits (QA8, A31). */
+function isOverLimitError(err: unknown): boolean {
+  return (err as { response?: { data?: { code?: string } } } | null)?.response?.data?.code === 'ad_over_limit'
+}
+
 function approveAd() {
   reviewMutation.mutate(
     { adUuid: props.ad.campaign_ad_uuid, payload: { decision: 'approved' } },
@@ -100,7 +105,7 @@ function approveAd() {
         toast.success(t('adreview.approved'))
         emit('updated', res.ad)
       },
-      onError: () => toast.error(t('adreview.actionFailed')),
+      onError: (err) => toast.error(isOverLimitError(err) ? t('adreview.overLimit') : t('adreview.actionFailed')),
     },
   )
 }
@@ -137,6 +142,15 @@ function submitRefine() {
 
 // ── Inline edit (AdCopyEditor → PATCH) ────────────────────
 const editing = ref(false)
+
+/** Copy fields that break the platform's limits, as last measured by the API. */
+const overLimitFields = computed(() => (props.ad.constraint_violations ?? []).map((item) => item.field))
+
+/** Fields of a manual edit whose statements the brand's facts do not carry. */
+const flaggedClaimFields = computed(() => {
+  const audit = props.ad.data?.claims_audit
+  return audit && typeof audit === 'object' ? Object.keys(audit as Record<string, unknown>) : []
+})
 
 function toAdData(ad: CampaignAd): AdData {
   const copy = getAdCopy(ad)
@@ -205,12 +219,35 @@ function onSaveEdit(next: AdData) {
       {{ ad.reject_reason }}
     </div>
 
+    <!-- The API measured this copy against the platform's limits (QA8, A31) -->
+    <div
+      v-if="overLimitFields.length"
+      data-testid="ad-over-limit-warning"
+      class="text-xs text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2 mb-3"
+    >
+      {{ t('adreview.overLimit') }}
+    </div>
+    <div
+      v-if="flaggedClaimFields.length"
+      data-testid="ad-claims-warning"
+      class="text-xs text-warning bg-warning/10 border border-warning/30 rounded-lg px-3 py-2 mb-3"
+    >
+      {{ t('adreview.claimsWarning') }}
+    </div>
+
     <!-- Read-only card body (provided by the view) -->
     <slot v-if="!editing" />
 
-    <!-- Inline manual edit with per-platform char limits -->
+    <!-- Inline manual edit: limits and CTA options come from the API -->
     <div v-else data-testid="ad-edit-editor" class="text-start">
-      <AdCopyEditor :ad="toAdData(ad)" :platform="ad.platform" start-editing @update="onSaveEdit" />
+      <AdCopyEditor
+        :ad="toAdData(ad)"
+        :platform="ad.platform"
+        :constraints="ad.constraints"
+        :allowed-ctas="ad.allowed_ctas"
+        start-editing
+        @update="onSaveEdit"
+      />
     </div>
   </OutputBlock>
 

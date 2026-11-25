@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
 import { useI18n } from '@/shared/utils/i18n'
-import { readFunnelBudgetShare, readFunnelTextField } from '../types'
+import { readFunnelBudgetShare, readFunnelTextField, funnelStageLabelKey } from '../types'
 
 /**
  * Expandable per-persona funnel cards (QA round 3): one collapsible card per
@@ -67,6 +67,16 @@ function stageClass(stage: string): string {
   if (s.includes('mofu') || s.includes('consideration')) return 'bg-warning/15 text-warning'
   return 'bg-success/15 text-success'
 }
+
+/**
+ * The stage's display name in the panel language. The chip printed the raw
+ * value from the API — a lowercase English "tofu" on the Persian panel
+ * (QA8, B-13); unknown values are shown as they are.
+ */
+function stageLabel(stage: string): string {
+  const key = funnelStageLabelKey(stage)
+  return key ? t(key) : stage
+}
 </script>
 
 <template>
@@ -100,7 +110,8 @@ function stageClass(stage: string): string {
             <span
               v-if="row.stage"
               :class="['text-[11px] px-2 py-0.5 rounded font-semibold', stageClass(row.stage)]"
-            >{{ row.stage }}</span>
+              data-testid="funnel-persona-stage"
+            >{{ stageLabel(row.stage) }}</span>
             <span
               v-if="row.budgetShare != null"
               class="text-[11px] px-2 py-0.5 rounded bg-primary/10 text-primary font-medium"

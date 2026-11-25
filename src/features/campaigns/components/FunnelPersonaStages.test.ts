@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import FunnelPersonaStages from './FunnelPersonaStages.vue'
+import { useI18n } from '@/shared/utils/i18n'
 
 const WITH_FIELDS = [
   {
@@ -118,5 +119,48 @@ describe('FunnelPersonaStages', () => {
     expect(wrapper.find('[data-testid="funnel-persona-details"]').exists()).toBe(true)
     await toggleBtn.trigger('click')
     expect(wrapper.find('[data-testid="funnel-persona-details"]').exists()).toBe(false)
+  })
+})
+
+describe('FunnelPersonaStages — stage chip in the panel language (QA8, B-13)', () => {
+  const { setLang } = useI18n()
+  beforeEach(() => setLang('en'))
+  afterEach(() => setLang('en'))
+
+  // The API sends lowercase stage keys; the chip printed them verbatim.
+  const STAGES = [
+    { stage: 'tofu', name: 'Budget Buyer', title: 'Save more', description: 'Cut costs' },
+    { stage: 'mofu', name: 'Budget Buyer', title: 'Compare', description: 'Weigh options' },
+    { stage: 'bofu', name: 'Budget Buyer', title: 'Decide', description: 'Book now' },
+  ]
+
+  it('names the stage instead of printing the raw value', async () => {
+    const wrapper = mountComponent(STAGES)
+    await wrapper.find('[data-testid="funnel-persona-toggle"]').trigger('click')
+
+    expect(wrapper.findAll('[data-testid="funnel-persona-stage"]').map((chip) => chip.text())).toEqual([
+      'Awareness',
+      'Consideration',
+      'Conversion',
+    ])
+  })
+
+  it('names the stage in Persian on the Persian panel', async () => {
+    setLang('fa')
+    const wrapper = mountComponent(STAGES)
+    await wrapper.find('[data-testid="funnel-persona-toggle"]').trigger('click')
+
+    expect(wrapper.findAll('[data-testid="funnel-persona-stage"]').map((chip) => chip.text())).toEqual([
+      'آگاهی',
+      'بررسی',
+      'تبدیل',
+    ])
+  })
+
+  it('shows a value it cannot recognise as it is', async () => {
+    const wrapper = mountComponent([{ stage: 'loyalty', name: 'Budget Buyer', title: 'Keep', description: 'Stay' }])
+    await wrapper.find('[data-testid="funnel-persona-toggle"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="funnel-persona-stage"]').text()).toBe('loyalty')
   })
 })

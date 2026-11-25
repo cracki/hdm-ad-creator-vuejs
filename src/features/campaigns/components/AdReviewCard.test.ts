@@ -14,6 +14,12 @@ vi.mock('../api', () => ({
   },
 }))
 
+// The toasts are what the user reads when the backend refuses an action.
+const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }))
+vi.mock('@/shared/composables/useToast', () => ({
+  useToast: () => ({ success: vi.fn(), error: toastError }),
+}))
+
 import { campaignsApi } from '../api'
 
 function buildAd(overrides: Partial<CampaignAd> = {}): CampaignAd {
@@ -216,6 +222,85 @@ describe('AdReviewCard — manual edit flow', () => {
     await flushPromises()
 
     expect(campaignsApi.patchAd).not.toHaveBeenCalled()
+  })
+})
+
+describe('AdReviewCard — platform limits and claims from the API (QA8, A31)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('hands the campaign CTA catalog and the API limits to the editor', async () => {
+    const wrapper = mountCard(
+      buildAd({
+        allowed_ctas: ['همین حالا رزرو کنید', 'شروع کنید'],
+        constraints: {
+          headline: { min: 0, max: 20 },
+          primary_text: { min: 0, max: 125 },
+        },
+      } as Partial<CampaignAd>),
+    )
+    await wrapper.find('[data-testid="output-edit"]').trigger('click')
+
+    const options = wrapper
+      .findAll('[data-loc="ad-copy-editor.cta-select"] option')
+      .map((option) => option.text())
+    // The ad's own CTA stays selectable next to the campaign catalog.
+    expect(options).toEqual(['Shop Now', 'همین حالا رزرو کنید', 'شروع کنید'])
+    expect(wrapper.find('[data-testid="ad-copy-counter-headline"]').text()).toBe('12/20')
+    // Only fields the API listed get a counter.
+    expect(wrapper.find('[data-testid="ad-copy-counter-description"]').exists()).toBe(false)
+  })
+
+  it('warns that the ad cannot be approved while it is over its limit', () => {
+    const wrapper = mountCard(
+      buildAd({
+        constraint_violations: [{ field: 'headline', length: 45, max: 30, reason: 'too_long' }],
+      } as Partial<CampaignAd>),
+    )
+    expect(wrapper.find('[data-testid="ad-over-limit-warning"]').text()).toContain(
+      'cannot be approved',
+    )
+    expect(wrapper.find('[data-testid="ad-claims-warning"]').exists()).toBe(false)
+  })
+
+  it('flags statements a manual edit made that the brand never stated', () => {
+    const wrapper = mountCard(
+      buildAd({
+        data: {
+          headline: 'x',
+          body: 'y',
+          cta: 'Shop Now',
+          claims_audit: {
+            primary_text: [{ family: 'free', claim: 'رایگان', sentence: 'مشاوره رایگان' }],
+          },
+        },
+      }),
+    )
+    expect(wrapper.find('[data-testid="ad-claims-warning"]').text()).toContain(
+      'verified information',
+    )
+  })
+
+  it('explains the approval refusal instead of reporting a generic failure', async () => {
+    vi.mocked(campaignsApi.reviewAd).mockRejectedValue({
+      response: { data: { code: 'ad_over_limit', detail: 'Ad exceeds platform limits: headline 45/30' } },
+    })
+    const wrapper = mountCard()
+    await wrapper.find('[data-testid="output-approve"]').trigger('click')
+    await flushPromises()
+
+    expect(toastError).toHaveBeenCalledWith(
+      'This ad is longer than its platform allows and cannot be approved. Shorten the marked fields first.',
+    )
+    expect(wrapper.emitted('updated')).toBeUndefined()
+  })
+
+  it('keeps the generic message for any other failure', async () => {
+    vi.mocked(campaignsApi.reviewAd).mockRejectedValue(new Error('boom'))
+    const wrapper = mountCard()
+    await wrapper.find('[data-testid="output-approve"]').trigger('click')
+    await flushPromises()
+
+    expect(toastError).toHaveBeenCalledWith('Action failed. Please try again.')
   })
 })
 

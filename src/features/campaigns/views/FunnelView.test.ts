@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { ref } from 'vue'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import FunnelView from './FunnelView.vue'
 import type { Campaign } from '../types'
+import { useI18n } from '@/shared/utils/i18n'
 
 vi.mock('@/features/campaigns/queries', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../queries')>()
@@ -152,5 +153,67 @@ describe('FunnelView — per-persona CTA / KPI / budget_share (QA round 3)', () 
     expect(wrapper.find('[data-testid="funnel-persona-cta"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="funnel-persona-kpi"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="funnel-persona-budget"]').exists()).toBe(false)
+  })
+})
+
+describe('FunnelView — stage headers and refinement status (QA8, B-13 / A57)', () => {
+  const { setLang } = useI18n()
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setLang('en')
+  })
+  afterEach(() => setLang('en'))
+
+  it('names the three stages in the panel language', async () => {
+    setLang('fa')
+    mockCampaign(buildCampaign({ funnel_context: { persona_profiles: PERSONA_PROFILES } }))
+    const wrapper = await mountView()
+
+    const text = wrapper.text()
+    expect(text).toContain('آگاهی (TOFU)')
+    expect(text).toContain('بررسی (MOFU)')
+    expect(text).toContain('تبدیل (BOFU)')
+    // The headers were hard-coded English on every panel language.
+    expect(text).not.toContain('TOFU · Awareness')
+    expect(text).not.toContain('MOFU · Consideration')
+    expect(text).not.toContain('BOFU · Conversion')
+  })
+
+  it('keeps the English headers on the English panel', async () => {
+    mockCampaign(buildCampaign({ funnel_context: { persona_profiles: PERSONA_PROFILES } }))
+    const wrapper = await mountView()
+
+    expect(wrapper.text()).toContain('TOFU · Awareness')
+    expect(wrapper.text()).toContain('BOFU · Conversion')
+  })
+
+  it('says when a refinement could not be applied', async () => {
+    mockCampaign(
+      buildCampaign({
+        funnel_context: { persona_profiles: PERSONA_PROFILES },
+        refinement_directive: '## STEP REFINEMENT',
+        refine_applied: false,
+        refine_note: 'ai_text_unavailable',
+      }),
+    )
+    const wrapper = await mountView()
+
+    expect(wrapper.find('[data-testid="funnel-refine-not-applied"]').text()).toContain(
+      'could not be rewritten',
+    )
+  })
+
+  it('shows no notice for an applied refinement or a plain run', async () => {
+    mockCampaign(
+      buildCampaign({
+        funnel_context: { persona_profiles: PERSONA_PROFILES },
+        refinement_directive: '## STEP REFINEMENT',
+        refine_applied: true,
+      }),
+    )
+    expect((await mountView()).find('[data-testid="funnel-refine-not-applied"]').exists()).toBe(false)
+
+    mockCampaign(buildCampaign({ funnel_context: { persona_profiles: PERSONA_PROFILES } }))
+    expect((await mountView()).find('[data-testid="funnel-refine-not-applied"]').exists()).toBe(false)
   })
 })

@@ -376,6 +376,12 @@ export const translations = {
   'funnel.budgetShare': { en: 'Budget share', ar: 'حصة الميزانية', fa: 'سهم بودجه' },
   'funnel.expand': { en: 'Show persona details', ar: 'إظهار تفاصيل الشخصية', fa: 'نمایش جزئیات پرسونا' },
   'funnel.collapse': { en: 'Hide persona details', ar: 'إخفاء تفاصيل الشخصية', fa: 'پنهان کردن جزئیات پرسونا' },
+  // Stage headers on the funnel page (QA8, A27): they were hard-coded English.
+  'funnel.stageHeader': { en: '{code} · {name}', ar: '{code} · {name}', fa: '{name} ({code})' },
+  'funnel.stage.tofu': { en: 'Awareness', ar: 'الوعي', fa: 'آگاهی' },
+  'funnel.stage.mofu': { en: 'Consideration', ar: 'النظر', fa: 'بررسی' },
+  'funnel.stage.bofu': { en: 'Conversion', ar: 'التحويل', fa: 'تبدیل' },
+  'funnel.refineNotApplied': { en: 'The texts could not be rewritten this time, so the previous version is shown. Try again in a moment.', ar: 'تعذّرت إعادة كتابة النصوص هذه المرة، لذا يظهر الإصدار السابق. حاول مجددًا بعد قليل.', fa: 'متن‌ها این بار بازنویسی نشدند و نسخهٔ قبلی نمایش داده می‌شود. کمی بعد دوباره تلاش کنید.' },
 
   // Content Strategy
   'content.description': { en: 'Generate a content matrix across personas and funnel stages.', ar: 'أنشئ مصفوفة محتوى عبر الشخصيات ومراحل القمع.', fa: 'ماتریس محتوا در پرسوناها و مراحل قیف تولید کن.' },
@@ -498,6 +504,22 @@ export const translations = {
   'adreview.refined': { en: 'Ad refined', ar: 'تم تحسين الإعلان', fa: 'آگهی بهبود یافت' },
   'adreview.saved': { en: 'Changes saved', ar: 'تم حفظ التغييرات', fa: 'تغییرات ذخیره شد' },
   'adreview.actionFailed': { en: 'Action failed. Please try again.', ar: 'فشلت العملية. حاول مرة أخرى.', fa: 'عملیات ناموفق بود. دوباره تلاش کنید.' },
+  // Ad copy editor + platform limits (QA8, A31). The limits themselves come
+  // from the API; these are only the labels around them.
+  'adcopy.title': { en: 'Ad Copy', ar: 'نص الإعلان', fa: 'متن آگهی' },
+  'adcopy.headline': { en: 'Headline', ar: 'العنوان', fa: 'تیتر' },
+  'adcopy.primaryText': { en: 'Primary Text', ar: 'النص الأساسي', fa: 'متن اصلی' },
+  'adcopy.description': { en: 'Description', ar: 'الوصف', fa: 'توضیح' },
+  'adcopy.cta': { en: 'CTA', ar: 'دعوة للتفاعل', fa: 'دعوت به اقدام' },
+  'adcopy.edit': { en: 'Edit', ar: 'تعديل', fa: 'ویرایش' },
+  'adcopy.save': { en: 'Save', ar: 'حفظ', fa: 'ذخیره' },
+  'adcopy.reset': { en: 'Reset', ar: 'إعادة تعيين', fa: 'بازنشانی' },
+  'adcopy.limit': { en: 'Platform limit: {max} characters', ar: 'حد المنصة: {max} حرفًا', fa: 'حد مجاز پلتفرم: {max} کاراکتر' },
+  'adcopy.overLimit': { en: '{over} characters over the limit — the platform will reject this ad.', ar: 'يتجاوز الحد بـ {over} حرفًا — سترفض المنصة هذا الإعلان.', fa: '{over} کاراکتر از حد مجاز بیشتر است — پلتفرم این آگهی را رد می‌کند.' },
+  'adcopy.ctaCustom': { en: 'Write a call to action', ar: 'اكتب دعوة للتفاعل', fa: 'دعوت به اقدام را بنویسید' },
+  'adreview.overLimit': { en: 'This ad is longer than its platform allows and cannot be approved. Shorten the marked fields first.', ar: 'هذا الإعلان أطول مما تسمح به المنصة ولا يمكن الموافقة عليه. قصّر الحقول المحددة أولًا.', fa: 'این آگهی از حد مجاز پلتفرم بلندتر است و تأیید نمی‌شود. اول بخش‌های علامت‌خورده را کوتاه کنید.' },
+  'adreview.claimsWarning': { en: 'Some statements in this ad are not in the brand\'s verified information. Check them before publishing.', ar: 'بعض العبارات في هذا الإعلان غير موجودة في معلومات العلامة الموثقة. تحقق منها قبل النشر.', fa: 'برخی از عبارت‌های این آگهی در اطلاعات تأییدشدهٔ برند نیستند. پیش از انتشار بررسی‌شان کنید.' },
+  'review.adLimits': { en: 'Ads over the platform limit', ar: 'إعلانات تتجاوز حد المنصة', fa: 'آگهی‌های بلندتر از حد مجاز' },
 
   // Step review actions (Approve / Reject / Refine on wizard + standalone step views)
   'stepreview.approve': { en: 'Approve', ar: 'موافقة', fa: 'تأیید' },

@@ -8,6 +8,26 @@ export type FunnelStage = 'TOFU' | 'MOFU' | 'BOFU'
 /** Output language for all campaign-generated content (B9/M-M28). */
 export type CampaignLanguage = 'en' | 'fa' | 'ar'
 
+const FUNNEL_STAGE_LABEL_KEYS = {
+  tofu: 'funnel.stage.tofu',
+  mofu: 'funnel.stage.mofu',
+  bofu: 'funnel.stage.bofu',
+} as const
+
+/**
+ * Translation key of a funnel stage's display name for a raw stage value
+ * ("tofu", "TOFU", "Awareness"); null when it is not a funnel stage.
+ * The funnel page used to print the raw English value ("TOFU · Awareness",
+ * a lowercase "tofu" chip) in every panel language (QA8, B-13).
+ */
+export function funnelStageLabelKey(stage: string | null | undefined): TKey | null {
+  const value = String(stage ?? '').toLowerCase()
+  if (value.includes('tofu') || value.includes('awareness')) return FUNNEL_STAGE_LABEL_KEYS.tofu
+  if (value.includes('mofu') || value.includes('consideration')) return FUNNEL_STAGE_LABEL_KEYS.mofu
+  if (value.includes('bofu') || value.includes('conversion')) return FUNNEL_STAGE_LABEL_KEYS.bofu
+  return null
+}
+
 export interface CampaignBrand {
   brand_uuid: string
   company_name: string
@@ -125,6 +145,12 @@ export interface CampaignAd {
   review_status: CampaignAdReviewStatus | null
   reject_reason: string | null
   reviewed_at: string | null
+  /** Platform character limits the backend approval gate applies (QA8, A31). */
+  constraints?: Record<string, { min: number; max: number }>
+  /** Allowed calls to action for this funnel stage in the campaign language. */
+  allowed_ctas?: string[]
+  /** How the current copy breaks its platform's limits (absent/empty = it fits). */
+  constraint_violations?: Array<{ field: string; length: number; max: number; reason: string }>
   created_at: string
   updated_at: string
 }

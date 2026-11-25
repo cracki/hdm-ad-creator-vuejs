@@ -13,6 +13,7 @@ import { useI18n } from '@/shared/utils/i18n'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { useConfetti } from '@/shared/composables/useConfetti'
 import { useCampaign } from '../queries'
+import { funnelStageLabelKey } from '../types'
 import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { exportFunnel } from '@/shared/utils/exportStep'
@@ -24,6 +25,16 @@ const queryClient = useQueryClient()
 
 const campaignUuid = computed(() => route.params.campaignUuid as string)
 const { data: campaign } = useCampaign(campaignUuid)
+
+/**
+ * Stage card header in the panel language. It was a hard-coded English
+ * literal ("TOFU · Awareness") whatever language the panel was in (QA8, B-13).
+ */
+function stageHeader(code: 'TOFU' | 'MOFU' | 'BOFU'): string {
+  const key = funnelStageLabelKey(code)
+  const name = key ? t(key) : code
+  return t('funnel.stageHeader', { code, name })
+}
 
 const { setActions } = usePageActions()
 setActions([{ label: t('camp.backToCampaign'), icon: ArrowLeft, to: `/campaigns/${campaignUuid.value}` }])
@@ -82,6 +93,15 @@ const reviewState = computed(() => {
   const fromResult = result.value?.step
   if (fromResult?.review_status != null) return fromResult
   return (campaign.value as any)?.latest_steps?.funnel
+})
+
+/**
+ * A refinement the backend could not apply is said out loud (QA8, A57): the
+ * step used to complete "successfully" with the previous texts unchanged.
+ */
+const refineNotApplied = computed(() => {
+  const payload = stepData.value?.response_payload as Record<string, unknown> | undefined
+  return !!payload?.refinement_directive && payload?.refine_applied === false
 })
 
 async function runFunnel(feedback?: string | Event) {
@@ -224,11 +244,18 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
 
           <!-- Funnel visualization -->
           <div class="grid sm:grid-cols-3 gap-3 mb-6">
+            <div
+              v-if="refineNotApplied"
+              data-testid="funnel-refine-not-applied"
+              class="sm:col-span-3 text-xs text-warning bg-warning/10 border border-warning/30 rounded-lg px-3 py-2"
+            >
+              {{ t('funnel.refineNotApplied') }}
+            </div>
             <!-- TOFU -->
             <div class="surface-card p-4">
               <div class="flex items-center gap-2 mb-3">
                 <span class="h-2 w-2 rounded-full bg-accent-cyan" />
-                <span class="text-xs font-semibold text-accent-cyan">TOFU · Awareness</span>
+                <span class="text-xs font-semibold text-accent-cyan">{{ stageHeader('TOFU') }}</span>
               </div>
               <div class="space-y-2">
                 <div v-for="(item, idx) in (tofuItems.length ? tofuItems : stages.slice(0, Math.ceil(stages.length / 3)))" :key="idx" class="text-xs p-2 rounded bg-overlay-subtle">
@@ -244,7 +271,7 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
             <div class="surface-card p-4">
               <div class="flex items-center gap-2 mb-3">
                 <span class="h-2 w-2 rounded-full bg-accent-magenta" />
-                <span class="text-xs font-semibold text-accent-magenta">MOFU · Consideration</span>
+                <span class="text-xs font-semibold text-accent-magenta">{{ stageHeader('MOFU') }}</span>
               </div>
               <div class="space-y-2">
                 <div v-for="(item, idx) in (mofuItems.length ? mofuItems : stages.slice(Math.ceil(stages.length / 3), Math.ceil(stages.length * 2 / 3)))" :key="idx" class="text-xs p-2 rounded bg-overlay-subtle">
@@ -260,7 +287,7 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
             <div class="surface-card p-4">
               <div class="flex items-center gap-2 mb-3">
                 <span class="h-2 w-2 rounded-full bg-accent-amber" />
-                <span class="text-xs font-semibold text-accent-amber">BOFU · Conversion</span>
+                <span class="text-xs font-semibold text-accent-amber">{{ stageHeader('BOFU') }}</span>
               </div>
               <div class="space-y-2">
                 <div v-for="(item, idx) in (bofuItems.length ? bofuItems : stages.slice(Math.ceil(stages.length * 2 / 3)))" :key="idx" class="text-xs p-2 rounded bg-overlay-subtle">
