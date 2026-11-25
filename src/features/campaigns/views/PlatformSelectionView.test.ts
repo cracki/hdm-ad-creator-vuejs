@@ -180,8 +180,11 @@ describe('PlatformSelectionView — AI platform recommendation (F15/C5)', () => 
     expect(wrapper.find('[data-testid="rec-recommended-meta"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="rec-rationale-meta"]').text()).toContain('Best fit for a DTC skincare brand')
     expect(wrapper.find('[data-testid="rec-recommended-google"]').exists()).toBe(false)
-    // Selection behavior unchanged: nothing auto-selected
-    expect(wrapper.find('[data-testid="platform-card-meta"]').classes()).not.toContain('border-primary/60')
+    // QA8 (C60): what the AI recommends is pre-selected and badged; the
+    // step used to open with nothing selected.
+    expect(wrapper.find('[data-testid="platform-card-meta"]').classes()).toContain('border-primary/60')
+    expect(wrapper.find('[data-testid="platform-ai-suggested"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="platform-card-google"]').classes()).not.toContain('border-primary/60')
   })
 
   it('renders persisted recommendations without calling the endpoint', async () => {
@@ -221,5 +224,100 @@ describe('PlatformSelectionView — AI platform recommendation (F15/C5)', () => 
     expect(expandBtn.exists()).toBe(true)
     await expandBtn.trigger('click')
     expect(wrapper.find('[data-testid="rec-expand-meta"]').text()).toContain('Show less')
+  })
+})
+
+describe('PlatformSelectionView — pre-selected recommendation and market availability (QA8, C60 / A22)', () => {
+  const selectedBorder = 'border-primary/60'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mutateAsync.mockReset()
+    mockRecommendMutation()
+  })
+
+  it('pre-selects the persisted recommendation without calling the endpoint', async () => {
+    mockCampaign(buildCampaign({ context_payload: { platform_recommendations: recResult } as never}))
+    const wrapper = await mountView()
+
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="platform-card-meta"]').classes()).toContain(selectedBorder)
+    expect(wrapper.find('[data-testid="platform-card-google"]').classes()).not.toContain(selectedBorder)
+    expect(wrapper.find('[data-testid="platform-ai-suggested"]').text()).toContain('AI suggested')
+  })
+
+  it("the user's choice always wins over the suggestion", async () => {
+    mockCampaign(buildCampaign({ context_payload: { platform_recommendations: recResult } as never}))
+    const wrapper = await mountView()
+
+    await wrapper.find('[data-testid="platform-card-google"]').trigger('click')
+    await wrapper.find('[data-testid="platform-card-meta"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="platform-card-google"]').classes()).toContain(selectedBorder)
+    expect(wrapper.find('[data-testid="platform-card-meta"]').classes()).not.toContain(selectedBorder)
+  })
+
+  it('never re-selects once platforms are saved', async () => {
+    mockCampaign(
+      buildCampaign({
+        context_payload: { platform_recommendations: recResult, selected_platforms: ['linkedin'] } as never,
+      }),
+    )
+    const wrapper = await mountView()
+
+    // Saved state: the saved list is shown, nothing is toggled by the recommendation.
+    expect(wrapper.find('[data-testid="platform-card-linkedin"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('LinkedIn Ads')
+  })
+
+  it('locks platforms the market cannot run and says why', async () => {
+    const blocked: PlatformRecommendationsResult = {
+      ...recResult,
+      recommendations: recResult.recommendations.map((rec) => ({
+        ...rec,
+        recommended: false,
+        available: false,
+        availability_note: 'This platform does not accept advertisers from Iran.',
+      })),
+      market_availability: {
+        country: 'Iran',
+        unavailable_platforms: ['meta', 'google', 'linkedin'],
+        note: 'This platform does not accept advertisers from Iran.',
+        all_unavailable: true,
+      },
+    }
+    mockCampaign(buildCampaign({ context_payload: { platform_recommendations: blocked } as never}))
+    const wrapper = await mountView()
+
+    const notice = wrapper.find('[data-testid="platform-market-availability"]')
+    expect(notice.exists()).toBe(true)
+    expect(notice.text()).toContain('Not available for this market')
+    for (const key of ['meta', 'google', 'linkedin']) {
+      const card = wrapper.find(`[data-testid="platform-card-${key}"]`)
+      expect(card.attributes('aria-disabled')).toBe('true')
+      expect(card.classes()).not.toContain(selectedBorder)
+    }
+    // Clicking a locked card does nothing…
+    await wrapper.find('[data-testid="platform-card-google"]').trigger('click')
+    expect(wrapper.find('[data-testid="platform-card-google"]').classes()).not.toContain(selectedBorder)
+
+    // …until the user explicitly chooses manually.
+    await wrapper.find('[data-testid="platform-manual-override"]').trigger('click')
+    await wrapper.find('[data-testid="platform-card-google"]').trigger('click')
+    expect(wrapper.find('[data-testid="platform-card-google"]').classes()).toContain(selectedBorder)
+  })
+
+  it('does not pre-select a platform that cannot run even if the model recommended it', async () => {
+    const contradictory: PlatformRecommendationsResult = {
+      ...recResult,
+      recommendations: recResult.recommendations.map((rec) =>
+        rec.platform === 'meta' ? { ...rec, available: false } : rec,
+      ),
+    }
+    mockCampaign(buildCampaign({ context_payload: { platform_recommendations: contradictory } as never}))
+    const wrapper = await mountView()
+
+    expect(wrapper.find('[data-testid="platform-card-meta"]').classes()).not.toContain(selectedBorder)
+    expect(wrapper.find('[data-testid="platform-card-meta"]').attributes('aria-disabled')).toBe('true')
   })
 })

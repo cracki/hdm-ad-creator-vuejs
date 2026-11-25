@@ -416,6 +416,11 @@ export const translations = {
   'platform.recLoading': { en: 'Analyzing platforms…', ar: 'جارٍ تحليل المنصات…', fa: 'در حال تحلیل پلتفرم‌ها…' },
   'platform.recTitle': { en: 'AI recommendation', ar: 'توصية الذكاء الاصطناعي', fa: 'پیشنهاد هوش مصنوعی' },
   'platform.recFailed': { en: 'AI recommendation failed — you can still select platforms manually.', ar: 'فشلت التوصية الذكية — لا يزال بإمكانك اختيار المنصات يدوياً.', fa: 'پیشنهاد هوش مصنوعی ناموفق بود — همچنان می‌توانی پلتفرم‌ها را دستی انتخاب کنی.' },
+  // QA8 (C60, A22): pre-selected recommendation and platforms a country cannot run
+  'platform.aiSuggested': { en: 'AI suggested', ar: 'مقترح بالذكاء الاصطناعي', fa: 'پیشنهاد هوش مصنوعی' },
+  'platform.unavailableTitle': { en: 'Not available for this market', ar: 'غير متاح في هذا السوق', fa: 'برای این بازار در دسترس نیست' },
+  'platform.manualOverrideOn': { en: 'None of these can run for this brand — choose manually anyway', ar: 'لا يمكن تشغيل أيٍّ منها لهذه العلامة — اختر يدوياً على أي حال', fa: 'هیچ‌کدام برای این برند قابل اجرا نیست — با این حال دستی انتخاب کن' },
+  'platform.manualOverrideOff': { en: 'Back to the recommended choice', ar: 'العودة إلى الخيار الموصى به', fa: 'بازگشت به انتخاب پیشنهادی' },
   'platform.recScore': { en: 'Score', ar: 'النتيجة', fa: 'امتیاز' },
   'platform.recRecommended': { en: 'Recommended', ar: 'موصى به', fa: 'پیشنهادشده' },
   'platform.recShowMore': { en: 'Show more', ar: 'عرض المزيد', fa: 'نمایش بیشتر' },

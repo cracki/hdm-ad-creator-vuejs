@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MonitorSmartphone, ArrowLeft, ArrowRight, Loader2, Shield, Check, X, Sparkles } from 'lucide-vue-next'
 import Topbar from '@/layout/Topbar.vue'
@@ -45,8 +45,8 @@ const selected = ref<Set<string>>(new Set())
 
 // ── AI platform recommendation (F15/C5) ──
 // Prefer the result of an in-session call; otherwise show what the backend
-// persisted in context_payload.platform_recommendations. The recommendation
-// only informs the decision — selection is never automated.
+// persisted in context_payload.platform_recommendations (computed when the
+// content strategy completes, so there normally is one).
 const toast = useToast()
 const recommendMutation = useRecommendPlatforms(campaignUuid)
 const fetchedRecs = ref<PlatformRecommendationsResult | null>(null)
@@ -64,10 +64,33 @@ async function fetchRecommendation() {
   try {
     fetchedRecs.value = await recommendMutation.mutateAsync()
   } catch {
-    // Graceful fallback: static cards stay usable; nothing is auto-selected.
+    // Graceful fallback: static cards stay usable.
     toast.error(t('platform.recFailed'))
   }
 }
+
+// QA8 (A22): a platform the brand's country cannot run ads on. The cards
+// stay visible with the reason, but cannot be picked unless the user
+// deliberately chooses manually (an Iranian brand has no other platform
+// this cycle).
+const manualOverride = ref(false)
+
+function isUnavailable(key: string): boolean {
+  return recByPlatform.value[key]?.available === false
+}
+
+function isLocked(key: string): boolean {
+  return isUnavailable(key) && !manualOverride.value
+}
+
+// QA8 (C60): pre-select what the AI recommends — once, when nothing is
+// saved yet and the user has not chosen anything. The step used to open
+// with nothing selected, so the client picked platforms against the AI's
+// advice and the budget split stopped matching the recommendation.
+const userTouched = ref(false)
+const preselectedFor = ref<string | null>(null)
+
+const marketAvailability = computed(() => activeRecs.value?.market_availability ?? null)
 
 const savedPlatforms = computed(() => {
   const ctx = campaign.value?.context_payload as any
@@ -76,10 +99,22 @@ const savedPlatforms = computed(() => {
 
 const isAlreadySaved = computed(() => savedPlatforms.value.length > 0)
 
+watch([activeRecs, savedPlatforms, isPrereqMet], ([recs, saved, ready]) => {
+  if (!ready || saved.length || userTouched.value || preselectedFor.value) return
+  const suggested = (recs?.recommendations ?? [])
+    .filter((rec) => rec.recommended && rec.available !== false)
+    .map((rec) => rec.platform)
+  if (!suggested.length) return
+  selected.value = new Set(suggested)
+  preselectedFor.value = JSON.stringify(suggested)
+}, { immediate: true })
+
 const saving = ref(false)
 const error = ref<string | null>(null)
 
 function togglePlatform(key: string) {
+  if (isLocked(key)) return
+  userTouched.value = true
   if (selected.value.has(key)) selected.value.delete(key)
   else selected.value.add(key)
 }
@@ -277,17 +312,38 @@ function goNext() {
           </div>
         </div>
 
+        <!-- QA8 (A22): platforms this brand's country cannot run ads on -->
+        <div
+          v-if="marketAvailability"
+          data-testid="platform-market-availability"
+          class="surface-card p-4 mb-4 border-warning/40 space-y-2"
+        >
+          <div class="text-sm font-medium">{{ t('platform.unavailableTitle') }}</div>
+          <div class="text-xs text-muted-foreground leading-relaxed">{{ marketAvailability.note }}</div>
+          <button
+            v-if="marketAvailability.all_unavailable"
+            type="button"
+            data-testid="platform-manual-override"
+            class="h-8 px-3 rounded-lg border border-border/60 text-xs font-medium hover:bg-overlay-subtle transition"
+            @click="manualOverride = !manualOverride"
+          >
+            {{ manualOverride ? t('platform.manualOverrideOff') : t('platform.manualOverrideOn') }}
+          </button>
+        </div>
+
         <!-- Selection (editing mode) -->
         <div v-if="!isAlreadySaved || selected.size > 0" class="space-y-3 mb-6">
           <div
             v-for="p in platforms"
             :key="p.key"
             :class="[
-              'surface-card p-4 space-y-2 cursor-pointer transition',
+              'surface-card p-4 space-y-2 transition',
+              isLocked(p.key) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer',
               isSelected(p.key) ? 'border-primary/60' : 'hover:border-primary/30',
             ]"
             data-loc="campaigns.platform.select-card"
             :data-testid="`platform-card-${p.key}`"
+            :aria-disabled="isLocked(p.key)"
             @click="togglePlatform(p.key)"
           >
             <div class="flex items-center gap-4">
@@ -300,9 +356,21 @@ function goNext() {
                 <Check v-if="isSelected(p.key)" class="h-3 w-3 text-primary-foreground" />
               </div>
               <div class="flex-1 min-w-0">
-                <div class="text-sm font-medium">{{ p.label }}</div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-medium">{{ p.label }}</span>
+                  <span
+                    v-if="recByPlatform[p.key]?.recommended"
+                    data-testid="platform-ai-suggested"
+                    class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary"
+                  >
+                    <Sparkles class="h-2.5 w-2.5" /> {{ t('platform.aiSuggested') }}
+                  </span>
+                </div>
                 <div class="text-[11px] text-muted-foreground mt-0.5">{{ p.description }}</div>
               </div>
+            </div>
+            <div v-if="isLocked(p.key)" class="text-[11px] text-warning" data-testid="platform-unavailable-note">
+              {{ recByPlatform[p.key]?.availability_note || marketAvailability?.note }}
             </div>
             <div v-if="recByPlatform[p.key]" @click.stop>
               <PlatformRecommendationDetails :rec="recByPlatform[p.key]" />

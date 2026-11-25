@@ -281,12 +281,23 @@ export interface PlatformRecommendation {
   key_strengths: string[]
   risks: string[]
   requirements: string[]
+  /** QA8 (A22): false when the brand's country cannot run ads there. */
+  available?: boolean
+  availability_note?: string
 }
 
 export interface PlatformBudgetFit {
   assessment: string
   notes: string
   suggested_channel_count: number | null
+}
+
+/** Platforms the brand's country cannot run ads on, with the reason (QA8). */
+export interface PlatformMarketAvailability {
+  country: string
+  unavailable_platforms: string[]
+  note: string
+  all_unavailable: boolean
 }
 
 export interface PlatformRole {
@@ -315,6 +326,7 @@ export interface PlatformRecommendationsResult {
   budget_fit?: PlatformBudgetFit | null
   channel_strategy?: PlatformChannelStrategy | null
   warnings?: PlatformWarning[]
+  market_availability?: PlatformMarketAvailability
 }
 
 /**
