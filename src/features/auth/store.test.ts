@@ -33,6 +33,7 @@ function seedRefreshToken(value = 'refresh-token-1') {
 beforeEach(() => {
   vi.clearAllMocks()
   sessionStorage.clear()
+  localStorage.clear()
   setActivePinia(createPinia())
 })
 
@@ -76,6 +77,8 @@ describe('auth store — single-flight refresh (QA4-P0)', () => {
     expect(store.accessToken).toBeNull()
     expect(store.user).toBeNull()
     expect(sessionStorage.getItem(AUTH_TOKENS_KEY)).toBeNull()
+    // QA8 (A53): the session is shared through localStorage; it must go too.
+    expect(localStorage.getItem(AUTH_TOKENS_KEY)).toBeNull()
     expect(store.isInitialized).toBe(true)
   })
 })

@@ -20,25 +20,120 @@ function decodeToken(encoded: string): string {
   }
 }
 
-function getStoredRefresh(): string | null {
+/**
+ * Where the session lives (QA8, A53 — "a new tab always goes to the login page").
+ *
+ * The refresh token used to sit in sessionStorage, which is per tab: a tab
+ * opened from the first one had no session. It now lives in localStorage,
+ * shared by every tab of the origin, and so does the access token — the
+ * backend rotates and blacklists refresh tokens on use, so two tabs each
+ * holding their own copy would invalidate each other on the next refresh.
+ * A value left in sessionStorage by an older build is still read and moved.
+ *
+ * Values are read back from storage right before use and refreshes are
+ * serialized with a Web Lock across tabs, so a tab that waited for another
+ * tab's refresh adopts the rotated tokens instead of sending a blacklisted one.
+ */
+interface StoredSession {
+  refresh: string
+  access: string | null
+}
+
+const REFRESH_LOCK_NAME = 'hdm-auth-refresh'
+
+type LockManagerLike = {
+  request: <T>(name: string, callback: () => Promise<T>) => Promise<T>
+}
+
+function lockManager(): LockManagerLike | null {
+  const locks = typeof navigator !== 'undefined'
+    ? (navigator as Navigator & { locks?: LockManagerLike }).locks
+    : undefined
+  return locks && typeof locks.request === 'function' ? locks : null
+}
+
+async function withRefreshLock<T>(run: () => Promise<T>): Promise<T> {
+  const locks = lockManager()
+  if (!locks) return run()
   try {
-    const stored = sessionStorage.getItem(AUTH_TOKENS_KEY)
-    return stored ? decodeToken(stored) : null
-  } catch {
-    return null
+    return await locks.request(REFRESH_LOCK_NAME, run)
+  } catch (error) {
+    // Some browsers expose the API but refuse (non-secure origin): the
+    // in-tab single flight below still holds. Match on the name: a
+    // DOMException is not an Error subclass everywhere.
+    if ((error as { name?: string } | null)?.name === 'NotSupportedError') return run()
+    throw error
   }
 }
 
-function storeRefresh(refresh: string) {
+function writeSession(session: StoredSession): void {
   try {
-    sessionStorage.setItem(AUTH_TOKENS_KEY, encodeToken(refresh))
-  } catch {}
+    localStorage.setItem(AUTH_TOKENS_KEY, encodeToken(JSON.stringify(session)))
+    sessionStorage.removeItem(AUTH_TOKENS_KEY)
+  } catch {
+    // localStorage unavailable (privacy mode): the old per-tab place still works.
+    try {
+      sessionStorage.setItem(AUTH_TOKENS_KEY, encodeToken(session.refresh))
+    } catch {}
+  }
 }
 
-function clearStoredRefresh() {
+function readSession(): StoredSession | null {
   try {
-    sessionStorage.removeItem(AUTH_TOKENS_KEY)
+    for (const storage of [localStorage, sessionStorage]) {
+      const raw = storage.getItem(AUTH_TOKENS_KEY)
+      if (!raw) continue
+      const decoded = decodeToken(raw)
+      let session: StoredSession | null = null
+      try {
+        const parsed = JSON.parse(decoded)
+        if (parsed && typeof parsed.refresh === 'string') {
+          session = {
+            refresh: parsed.refresh,
+            access: typeof parsed.access === 'string' ? parsed.access : null,
+          }
+        }
+      } catch {
+        // A value written before QA8 holds the refresh token alone.
+      }
+      if (!session) session = { refresh: decoded, access: null }
+      if (storage === sessionStorage) writeSession(session)
+      return session
+    }
   } catch {}
+  return null
+}
+
+function getStoredRefresh(): string | null {
+  return readSession()?.refresh ?? null
+}
+
+function storeRefresh(refresh: string, access: string | null = null): void {
+  writeSession({ refresh, access })
+}
+
+function clearStoredRefresh(): void {
+  for (const storage of [localStorage, sessionStorage]) {
+    try {
+      storage.removeItem(AUTH_TOKENS_KEY)
+    } catch {}
+  }
+}
+
+// One `storage` listener for every store instance: what another tab does to
+// the session (refresh, logout) is applied here without a reload.
+type SessionListener = (session: StoredSession | null) => void
+const sessionListeners = new Set<SessionListener>()
+
+function notifySession(session: StoredSession | null): void {
+  for (const listener of sessionListeners) listener(session)
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (event: StorageEvent) => {
+    if (event.key !== null && event.key !== AUTH_TOKENS_KEY) return
+    notifySession(event.key === null ? null : readSession())
+  })
 }
 
 /**
@@ -64,7 +159,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function setTokens(tokens: AuthTokens) {
     accessToken.value = tokens.access
-    storeRefresh(tokens.refresh)
+    storeRefresh(tokens.refresh, tokens.access)
   }
 
   async function login(email: string, password: string) {
@@ -90,11 +185,21 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function requestNewAccessToken(): Promise<string> {
-    const refresh = getStoredRefresh()
-    if (!refresh) throw new Error('No refresh token')
-    const { data } = await authApi.refreshToken(refresh)
-    setTokens(data)
-    return data.access
+    const seen = getStoredRefresh()
+    if (!seen) throw new Error('No refresh token')
+    return withRefreshLock(async () => {
+      const session = readSession()
+      if (!session?.refresh) throw new Error('No refresh token')
+      // Another tab rotated the token while this one waited for the lock:
+      // take what it saved instead of sending the now-blacklisted one.
+      if (session.refresh !== seen && session.access) {
+        accessToken.value = session.access
+        return session.access
+      }
+      const { data } = await authApi.refreshToken(session.refresh)
+      setTokens(data)
+      return data.access
+    })
   }
 
   /** Single-flight: concurrent callers share one in-flight refresh. */
@@ -137,6 +242,17 @@ export const useAuthStore = defineStore('auth', () => {
     }
     return initInFlight
   }
+
+  // Another tab refreshed (adopt its access token) or logged out (leave).
+  const onSessionChange: SessionListener = (session) => {
+    if (!session) {
+      accessToken.value = null
+      user.value = null
+    } else if (session.access) {
+      accessToken.value = session.access
+    }
+  }
+  sessionListeners.add(onSessionChange)
 
   return {
     accessToken,
