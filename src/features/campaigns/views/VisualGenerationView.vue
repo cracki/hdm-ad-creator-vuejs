@@ -25,6 +25,8 @@ interface AdMeta {
   funnel_stage: string | null
   persona: string | null
   headline?: string | null
+  /** 'approved' | 'rejected' | null — from GET /ads/ (QA8, A52). */
+  review_status?: string | null
 }
 
 const route = useRoute()
@@ -44,16 +46,27 @@ const confetti = useConfetti()
 // cold load (reload / direct URL) fall back to the GET /ads/ read-back —
 // replacing the old sessionStorage handoff.
 const adsList = computed<AdMeta[]>(() => {
+  // QA8 (A52): the review decision lives on GET /ads/. The router handoff
+  // may not carry it, so it is merged in whenever the read-back has loaded —
+  // a rejected ad must be labelled on this step too.
+  const byUuid = new Map<string, any>()
+  for (const ad of adsData.value?.ads ?? []) byUuid.set(ad.campaign_ad_uuid, ad)
+  const reviewOf = (uuid: string) => byUuid.get(uuid)?.review_status ?? null
   const state = history.state as { adMeta?: AdMeta[] } | null
-  if (Array.isArray(state?.adMeta) && state.adMeta.length) return state.adMeta
+  if (Array.isArray(state?.adMeta) && state.adMeta.length) {
+    return state.adMeta.map((ad) => ({ ...ad, review_status: ad.review_status ?? reviewOf(ad.uuid) }))
+  }
   return (adsData.value?.ads ?? []).map(a => ({
     uuid: a.campaign_ad_uuid,
     platform: a.platform,
     funnel_stage: a.funnel_stage,
     persona: a.persona,
     headline: getAdCopy(a).headline || null,
+    review_status: a.review_status ?? null,
   }))
 })
+
+const isRejected = (ad: AdMeta) => ad.review_status === 'rejected'
 
 const selectedAdUuids = ref<Set<string>>(new Set())
 
@@ -62,10 +75,18 @@ function toggleAd(uuid: string) {
   else selectedAdUuids.value.add(uuid)
 }
 
+// "Select all" skips rejected ads (QA8, A52): they are not worth an image
+// unless the user picks one on purpose.
+const selectableAds = computed(() => adsList.value.filter((ad) => !isRejected(ad)))
+
 const selectAll = computed({
-  get: () => adsList.value.length > 0 && selectedAdUuids.value.size === adsList.value.length,
+  get: () => selectableAds.value.length > 0 && selectableAds.value.every((ad) => selectedAdUuids.value.has(ad.uuid)),
   set: (v: boolean) => {
-    selectedAdUuids.value = new Set(v ? adsList.value.map(a => a.uuid) : [])
+    if (v) {
+      selectedAdUuids.value = new Set([...selectedAdUuids.value, ...selectableAds.value.map(a => a.uuid)])
+    } else {
+      selectedAdUuids.value = new Set()
+    }
   },
 })
 
@@ -92,6 +113,18 @@ const results = computed<GeneratedVisual[]>(() => {
 })
 const generatedCount = computed(() =>
   visualResult.value?.generated_count ?? results.value.filter((v) => v.success).length,
+)
+
+// QA8 (C63): a visual is required. The campaign cannot be completed without
+// one, so this step must not offer "Approve & Continue" as if it could.
+// Every ad that was not rejected needs an image; rejected ads are skipped.
+const visualReadyFor = (uuid: string) =>
+  results.value.some((v) => v.campaign_ad_uuid === uuid && v.success && v.image_url)
+const adsMissingVisual = computed(() =>
+  adsList.value.filter((ad) => !isRejected(ad) && !visualReadyFor(ad.uuid)),
+)
+const visualsComplete = computed(
+  () => !adsLoading.value && adsList.value.every((ad) => isRejected(ad) || visualReadyFor(ad.uuid)),
 )
 
 async function generateVisuals() {
@@ -248,7 +281,7 @@ function openLightbox(src: string, caption: string) {
                   <input type="checkbox" v-model="selectAll" class="rounded border-border/60" data-loc="campaigns.visual.select-all" />
                   <span class="text-xs font-medium">{{ t('visual.selectAll') }}</span>
                 </label>
-                <span class="text-[11px] text-muted-foreground">{{ selectedAdUuids.size }} / {{ adsList.length }}</span>
+                <span class="text-[11px] text-muted-foreground">{{ selectedAdUuids.size }} / {{ selectableAds.length }}</span>
               </div>
               <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 <div
@@ -256,17 +289,27 @@ function openLightbox(src: string, caption: string) {
                   :key="ad.uuid"
                   :class="[
                     'p-3 rounded-lg border cursor-pointer transition text-xs',
+                    isRejected(ad) ? 'border-destructive/40 opacity-80' : '',
                     selectedAdUuids.has(ad.uuid) ? 'border-primary/60 bg-primary/5' : 'border-border/40 hover:border-primary/30',
                   ]"
                   data-loc="campaigns.visual.ad-card"
+                  :data-review-status="ad.review_status ?? undefined"
                   @click="toggleAd(ad.uuid)"
                 >
                   <div class="flex items-center gap-2 mb-1">
                     <span class="font-semibold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 text-[11px]">{{ adPlatformLabel(ad.platform) }}</span>
                     <span class="text-[11px] text-muted-foreground">{{ ad.funnel_stage }}</span>
+                    <span
+                      v-if="isRejected(ad)"
+                      data-testid="visual-ad-rejected"
+                      class="ms-auto inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-destructive/15 text-destructive"
+                    >
+                      <AlertCircle class="h-2.5 w-2.5" /> {{ t('visual.rejectedAd') }}
+                    </span>
                   </div>
                   <div class="text-xs font-medium truncate mb-1" data-testid="visual-ad-headline">{{ ad.headline || '—' }}</div>
                   <div class="text-[11px] text-muted-foreground truncate">{{ ad.persona || '—' }}</div>
+                  <div v-if="visualReadyFor(ad.uuid)" class="mt-1 text-[10px] text-success">{{ t('visual.hasVisual') }}</div>
                 </div>
               </div>
             </div>
@@ -353,6 +396,16 @@ function openLightbox(src: string, caption: string) {
           </div>
         </div>
 
+        <!-- QA8 (C63): say what is missing, in the panel language, instead of
+             letting the campaign fail later with an English message. -->
+        <div
+          v-if="!visualsComplete && adsMissingVisual.length"
+          data-testid="visual-required-notice"
+          class="surface-card p-4 mb-4 border-warning/40 text-xs text-warning leading-relaxed"
+        >
+          {{ t('visual.requiredNotice', { count: adsMissingVisual.length }) }}
+        </div>
+
         <div class="flex items-center justify-between">
           <button
             class="h-10 px-4 rounded-lg border border-border/60 text-xs font-medium hover:bg-overlay-subtle transition flex items-center gap-1.5"
@@ -361,7 +414,10 @@ function openLightbox(src: string, caption: string) {
             <ArrowLeft class="h-3.5 w-3.5" /> {{ t('smart.previous') }}
           </button>
           <button
-            class="h-10 px-5 rounded-lg bg-[image:var(--gradient-brand)] text-primary-foreground text-xs font-medium shadow-[var(--shadow-glow)] flex items-center gap-1.5"
+            :disabled="!visualsComplete"
+            :title="visualsComplete ? undefined : t('visual.requiredNotice', { count: adsMissingVisual.length })"
+            data-testid="step-next-btn"
+            class="h-10 px-5 rounded-lg bg-[image:var(--gradient-brand)] text-primary-foreground text-xs font-medium shadow-[var(--shadow-glow)] flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
             @click="router.push(`/campaigns/${campaignUuid}/review`)"
           >
             {{ t('smart.approveContinue') }} {{ t('smart.continue') }} <ArrowRight class="h-3.5 w-3.5" />

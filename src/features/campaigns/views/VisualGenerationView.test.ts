@@ -293,3 +293,88 @@ describe('VisualGenerationView — full image preview + ad headlines (QA photo 2
     wrapper.unmount()
   })
 })
+
+describe('VisualGenerationView — a visual is required and rejected ads are labelled (QA8, C63 / A52)', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: VisualGenerationView },
+        { path: '/campaigns/:campaignUuid/generate-ads', component: { template: '<div />' } },
+        { path: '/campaigns/:campaignUuid/visuals', component: VisualGenerationView },
+      ],
+    })
+    await router.push('/campaigns/c1/visuals')
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    vi.mocked(useCampaign).mockReturnValue({
+      data: ref(buildCampaign()),
+      isLoading: ref(false),
+    } as never)
+    vi.mocked(useCampaignVisuals).mockReturnValue({ data: ref(null) } as never)
+  })
+
+  function mockAds(...ads: CampaignAd[]) {
+    vi.mocked(useCampaignAds).mockReturnValue({
+      data: ref({ success: true, ads }),
+      isLoading: ref(false),
+    } as never)
+  }
+
+  function mockVisuals(...visuals: GeneratedVisual[]) {
+    vi.mocked(useCampaignVisuals).mockReturnValue({
+      data: ref({ success: true, results: visuals }),
+    } as never)
+  }
+
+  const continueButton = (wrapper: VueWrapper) => wrapper.find('[data-testid="step-next-btn"]')
+
+  it('does not let the campaign continue without an image', async () => {
+    mockAds(buildAd())
+    const wrapper = await mountView()
+
+    expect(continueButton(wrapper).attributes('disabled')).toBeDefined()
+    const notice = wrapper.find('[data-testid="visual-required-notice"]')
+    expect(notice.exists()).toBe(true)
+    expect(notice.text()).toContain('A visual is required: 1 ad(s) have no image yet.')
+  })
+
+  it('lets it continue once every ad has an image', async () => {
+    mockAds(buildAd())
+    mockVisuals(buildPersistedVisual())
+    const wrapper = await mountView()
+
+    expect(continueButton(wrapper).attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('[data-testid="visual-required-notice"]').exists()).toBe(false)
+  })
+
+  it('stays blocked until the last ad has its image', async () => {
+    mockAds(buildAd(), buildAd({ campaign_ad_uuid: 'ad-2', data: { headline: 'Second', body: 'B', cta: 'Shop Now' } }))
+    mockVisuals(buildPersistedVisual())
+    const wrapper = await mountView()
+
+    expect(continueButton(wrapper).attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="visual-required-notice"]').text()).toContain('1 ad(s) have no image')
+  })
+
+  it('labels a rejected ad and does not demand an image for it', async () => {
+    mockAds(buildAd({ review_status: 'rejected' }))
+    const wrapper = await mountView()
+
+    expect(wrapper.find('[data-testid="visual-ad-rejected"]').text()).toContain('Rejected')
+    expect(wrapper.find('[data-testid="visual-required-notice"]').exists()).toBe(false)
+    expect(continueButton(wrapper).attributes('disabled')).toBeUndefined()
+    // "Select all" skips it: 0 of 0 selectable.
+    expect(wrapper.text()).toContain('0 / 0')
+  })
+
+  it('marks ads whose image is ready', async () => {
+    mockAds(buildAd())
+    mockVisuals(buildPersistedVisual())
+    const wrapper = await mountView()
+
+    expect(wrapper.text()).toContain('Image ready')
+  })
+})

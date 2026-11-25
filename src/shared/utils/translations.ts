@@ -576,6 +576,10 @@ export const translations = {
   'visual.generating': { en: 'Generating visuals…', ar: 'جارٍ توليد المرئيات…', fa: 'در حال تولید تصویر…' },
   'visual.generated': { en: '{count} visuals generated', ar: '{count} مرئيات تم توليدها', fa: '{count} تصویر تولید شد' },
   'visual.failed': { en: 'Visual generation failed', ar: 'فشل توليد المرئيات', fa: 'تولید تصویر شکست خورد' },
+  // QA8 (C63, A52): a visual is required before the campaign can continue; rejected ads are labelled
+  'visual.requiredNotice': { en: 'A visual is required: {count} ad(s) have no image yet. Generate an image for them before continuing — the campaign cannot be completed without one.', ar: 'الصورة مطلوبة: {count} إعلان بدون صورة حتى الآن. أنشئ صورة لها قبل المتابعة — لا يمكن إكمال الحملة بدونها.', fa: 'تصویر اجباری است: {count} آگهی هنوز تصویر ندارد. پیش از ادامه برای آن‌ها تصویر بسازید — کمپین بدون تصویر کامل نمی‌شود.' },
+  'visual.rejectedAd': { en: 'Rejected', ar: 'مرفوض', fa: 'ردشده' },
+  'visual.hasVisual': { en: 'Image ready', ar: 'الصورة جاهزة', fa: 'تصویر آماده است' },
   'visual.adsCount': { en: '{count} ads selected', ar: '{count} إعلانات محددة', fa: '{count} آگهی انتخاب شده' },
   'visual.statusCompleted': { en: 'Ready', ar: 'جاهز', fa: 'آماده' },
   'visual.statusFailed': { en: 'Failed', ar: 'فشل', fa: 'ناموفق' },
@@ -592,6 +596,8 @@ export const translations = {
   'review.completing': { en: 'Completing…', ar: 'جارٍ الإكمال…', fa: 'در حال تکمیل…' },
   'review.completeFailed': { en: 'Could not complete the campaign. Please try again.', ar: 'تعذّر إكمال الحملة. حاول مرة أخرى.', fa: 'تکمیل کمپین ممکن نشد. دوباره تلاش کنید.' },
   'review.missingSteps': { en: 'Missing steps:', ar: 'الخطوات الناقصة:', fa: 'مراحل ناقص:' },
+  // QA8 (C63): the completion gate's lead sentence in the panel language
+  'review.completeMissingLead': { en: 'This campaign cannot be completed yet. The following are still needed:', ar: 'لا يمكن إكمال هذه الحملة بعد. ما يزال مطلوبًا:', fa: 'این کمپین هنوز قابل تکمیل نیست. این موارد هنوز لازم است:' },
   'review.budgetSplit': { en: 'Budget split by funnel stage', ar: 'توزيع الميزانية على مراحل القمع', fa: 'تقسیم بودجه بین مراحل قیف' },
   'review.budgetSplitByPlatform': { en: 'By platform', ar: 'حسب المنصة', fa: 'بر اساس پلتفرم' },
   'review.budgetSplitByStage': { en: 'By funnel stage', ar: 'حسب مرحلة القمع', fa: 'بر اساس مرحله قیف' },

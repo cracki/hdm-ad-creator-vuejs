@@ -201,13 +201,13 @@ describe('CampaignReviewView — complete error surfacing (F17)', () => {
     vi.mocked(useRefineAd).mockReturnValue(fakeMutation())
   })
 
-  it('renders the backend detail string when completion is rejected with 400 {detail, missing}', async () => {
+  it('names what is missing in the panel language instead of the backend sentence (QA8, C63)', async () => {
     mutateAsync.mockRejectedValueOnce({
       response: {
         status: 400,
         data: {
-          detail: 'Campaign completion requirements not met: segmentation step is missing.',
-          missing: ['segmentation'],
+          detail: 'Campaign is missing: visual generation (generate an image for an ad).',
+          missing: ['visual'],
         },
       },
     })
@@ -219,8 +219,29 @@ describe('CampaignReviewView — complete error surfacing (F17)', () => {
 
     const banner = wrapper.find('[data-testid="complete-error"]')
     expect(banner.exists()).toBe(true)
-    expect(banner.text()).toContain(
-      'Campaign completion requirements not met: segmentation step is missing.',
+    // The client read an English sentence on the Persian panel; the lead is
+    // translated and the chips already say which item is missing.
+    expect(banner.text()).toContain('This campaign cannot be completed yet.')
+    expect(banner.text()).not.toContain('visual generation (generate an image')
+    expect(wrapper.find('[data-testid="missing-chip-visual"]').exists()).toBe(true)
+  })
+
+  it('keeps the backend message for errors that name no missing item', async () => {
+    mutateAsync.mockRejectedValueOnce({
+      response: {
+        status: 400,
+        data: {
+          detail: 'Unknown platform(s) in selected_platforms: tiktok.',
+          missing: ['tiktok'],
+        },
+      },
+    })
+    const wrapper = await mountView()
+    await wrapper.find('[data-loc="campaigns.review.complete-btn"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="complete-error"]').text()).toContain(
+      'Unknown platform(s) in selected_platforms: tiktok.',
     )
   })
 

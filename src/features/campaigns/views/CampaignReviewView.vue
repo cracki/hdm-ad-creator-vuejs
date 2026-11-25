@@ -232,10 +232,17 @@ async function completeCampaign() {
     // else shows it (no global mutation error handler). The `missing` step
     // slugs render as localized chips under the banner.
     const err = e as { response?: { data?: { detail?: string; missing?: unknown } }; message?: string }
-    completeError.value = err?.response?.data?.detail ?? err?.message ?? t('review.completeFailed')
-    completeMissing.value = Array.isArray(err?.response?.data?.missing)
+    const detail = err?.response?.data?.detail ?? err?.message ?? t('review.completeFailed')
+    const missing = Array.isArray(err?.response?.data?.missing)
       ? (err?.response?.data?.missing as string[])
       : []
+    // QA8 (C63): the backend's gating sentence is English ("Campaign is
+    // missing: visual generation ..."). When it names what is missing, the
+    // chips below already say it in the panel language, so the lead sentence
+    // is translated too; any other error keeps its own message.
+    const namesKnownItems = missing.length > 0 && !/unknown platform/i.test(String(detail))
+    completeError.value = namesKnownItems ? t('review.completeMissingLead') : detail
+    completeMissing.value = missing
   } finally {
     completing.value = false
     operationManager.finish(opKey)
