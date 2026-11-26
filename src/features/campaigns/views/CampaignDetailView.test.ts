@@ -181,6 +181,74 @@ describe('CampaignDetailView — opens at the real current step (QA3)', () => {
     expect(text).not.toContain('Content Matrix')
   })
 
+  // QA8 (T34; A23, A60): the platform split is the campaign's budget plan.
+  // The PPC step's own suggestion (made before the platforms were chosen)
+  // used to stand here, with a share for a platform the campaign never ran.
+  it('shows the budget plan’s platform split once the platforms are chosen', async () => {
+    const ppcSuggestion = { google: 40, meta: 40, linkedin: 20 }
+    const recommendation = {
+      recommendations: [
+        { platform: 'google', suitability_score: 86, recommended: true },
+        { platform: 'linkedin', suitability_score: 79, recommended: true },
+        { platform: 'meta', suitability_score: 64, recommended: false },
+      ],
+    }
+
+    const split = async (context_payload: Record<string, unknown>) => {
+      const campaign = buildCampaign({
+        total_budget: 1000,
+        summary: { ppc_viability: { recommended_initial_budget_allocation: ppcSuggestion } },
+        context_payload,
+      } as unknown as Partial<Campaign>)
+      mockQueries(campaign, [], [])
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/campaigns/:campaignUuid', component: CampaignDetailView },
+          { path: '/campaigns/:campaignUuid/:step', component: DUMMY },
+        ],
+      })
+      router.push('/campaigns/c1/segmentation')
+      await router.isReady()
+      const wrapper = mount(CampaignDetailView, {
+        global: {
+          plugins: [router],
+          stubs: { Topbar: true, Breadcrumb: true, BrandContextPanel: true, ImageLightbox: true },
+        },
+      })
+      await flushPromises()
+      campaignRef.value = campaign
+      await flushPromises()
+      await flushPromises()
+      await wrapper.find('[data-testid="budget-allocation"] button').trigger('click')
+      const card = wrapper.find('[data-testid="budget-allocation"]')
+      const text = card.text()
+      const rows = card
+        .findAll('[data-testid^="budget-plan-platform-"]')
+        .map((row) => [row.attributes('data-testid'), row.text()])
+      wrapper.unmount()
+      return { text, rows }
+    }
+
+    // Google and Meta chosen: 86 : 64, and LinkedIn — which the PPC step
+    // gave 20% — has no share.
+    const chosen = await split({
+      selected_platforms: ['google', 'meta'],
+      platform_recommendations: recommendation,
+    })
+    expect(chosen.rows).toEqual([
+      ['budget-plan-platform-google', '58% · 580 USD'],
+      ['budget-plan-platform-meta', '42% · 420 USD'],
+    ])
+    expect(chosen.text).not.toContain('LinkedIn')
+
+    // Before the platforms are chosen there is no plan yet: the PPC step's
+    // suggestion stands, as that step's own output.
+    const before = await split({ platform_recommendations: recommendation })
+    expect(before.rows).toEqual([])
+    expect(before.text).toContain('Google 40% · Meta 40% · LinkedIn 20%')
+  })
+
 
   it('ad flags true but no ads → opens at the ads step', async () => {
     const campaign = buildCampaign()

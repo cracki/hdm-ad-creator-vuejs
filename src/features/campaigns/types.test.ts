@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   getCampaignProgress,
+  campaignBudgetPlan,
   getCampaignProgressData,
   getCampaignStepCounts,
   areAllPlatformAdsComplete,
@@ -670,5 +671,88 @@ describe('resolveTargetMarket — brand without a typed location (QA8, A19)', ()
       brand: { brand_uuid: 'b1', company_name: 'L', website_url: 'https://example.com', location: '', selected_industry: null, detected_country: null } as never,
     })
     expect(resolveTargetMarket(campaign)).toEqual({ country: '', city: '' })
+  })
+})
+
+/**
+ * QA8 (T34; client A23, A60, A62): the campaign's budget plan. The server
+ * makes it; for a payload from before the field existed the same rule is
+ * applied here. The cases are the server's own tests, so both sides read one
+ * plan alike.
+ */
+describe('campaignBudgetPlan (QA8, T34)', () => {
+  const rec = (...items: Array<[string, number, number?]>) => ({
+    platform_recommendations: { recommendations: items.map(([platform, suitability_score, budget_share]) => ({ platform, suitability_score, budget_share })) },
+  })
+
+  function platforms(selected: string[], context: Record<string, unknown>, total: number | null = 1000) {
+    const plan = campaignBudgetPlan(buildCampaign({ total_budget: total, context_payload: { selected_platforms: selected, ...context } as never }))
+    return { plan, shares: Object.fromEntries(plan!.platforms.map((p) => [p.platform, p.percent])) }
+  }
+
+  it('weights the selected platforms by suitability score', () => {
+    const { shares, plan } = platforms(['google', 'meta'], rec(['google', 86], ['meta', 64], ['linkedin', 79]))
+    expect(shares).toEqual({ google: 58, meta: 42 })
+    expect(plan!.platforms.map((p) => p.amount)).toEqual([580, 420])
+  })
+
+  it('selecting what was recommended gives the recommendation’s own split', () => {
+    const recommendation = rec(['google', 88, 55], ['meta', 72, 45], ['linkedin', 35])
+    expect(platforms(['google', 'meta'], recommendation).shares).toEqual({ google: 55, meta: 45 })
+    expect(platforms(['meta', 'linkedin'], recommendation).shares).toEqual({ meta: 68, linkedin: 32 })
+  })
+
+  it('a single platform has the whole budget; an unscored one takes the mean', () => {
+    expect(platforms(['meta'], rec(['google', 86], ['meta', 64])).shares).toEqual({ meta: 100 })
+    expect(platforms(['google', 'meta'], rec(['google', 80])).shares).toEqual({ google: 50, meta: 50 })
+  })
+
+  it('a result that kept no score is weighted by its recorded share, else evenly', () => {
+    expect(platforms(['google', 'meta'], rec(['google', 0, 53], ['meta', 0, 47])).shares).toEqual({ google: 53, meta: 47 })
+    // An older result kept its split as a map.
+    expect(platforms(['google', 'meta'], { platform_recommendations: { budget_share: { google: 57, meta: 43 } } }).shares).toEqual({ google: 57, meta: 43 })
+    expect(platforms(['google', 'meta', 'linkedin'], {}).shares).toEqual({ meta: 34, google: 33, linkedin: 33 })
+  })
+
+  it('no selection, or a selection of names that are not platforms, is no plan for platforms', () => {
+    expect(platforms([], {}).plan!.platforms).toEqual([])
+    expect(platforms(['tiktok', ''], rec(['meta', 64])).plan!.platforms).toEqual([])
+    // The platform's name is read without regard to case, as the server reads it.
+    expect(platforms(['Meta'], rec(['meta', 64])).shares).toEqual({ meta: 100 })
+  })
+
+  it('stages are the funnel step’s split, made to sum to 100', () => {
+    const stages = (funnel: Record<string, number>, total: number | null = 1000) =>
+      campaignBudgetPlan(buildCampaign({ total_budget: total, summary: { funnel } }))!.stages
+    expect(stages({ tofu_budget_percentage: 25, mofu_budget_percentage: 25, bofu_budget_percentage: 50 })).toEqual([
+      { stage: 'tofu', percent: 25, amount: 250 },
+      { stage: 'mofu', percent: 25, amount: 250 },
+      { stage: 'bofu', percent: 50, amount: 500 },
+    ])
+    expect(stages({ tofu_budget_percentage: 2, mofu_budget_percentage: 3, bofu_budget_percentage: 5 }).map((s) => s.percent)).toEqual([20, 30, 50])
+    expect(stages({ mofu_budget_percentage: 40, bofu_budget_percentage: 40 }).map((s) => [s.stage, s.percent])).toEqual([['mofu', 50], ['bofu', 50]])
+    expect(stages({}, null)).toEqual([])
+  })
+
+  it('without a budget the shares stand and the amounts are absent', () => {
+    const plan = campaignBudgetPlan(buildCampaign({ total_budget: null, context_payload: { selected_platforms: ['meta'] } }))
+    expect(plan!.platforms).toEqual([{ platform: 'meta', percent: 100, amount: null }])
+    expect(plan!.total_budget).toBeNull()
+  })
+
+  it("takes the server's plan over its own reading", () => {
+    const carried = {
+      total_budget: 1000,
+      currency: 'USD',
+      platforms: [{ platform: 'meta', percent: 20, amount: 200 }],
+      stages: [{ stage: 'tofu', percent: 100, amount: 1000 }],
+    }
+    expect(campaignBudgetPlan(buildCampaign({ context_payload: { selected_platforms: ['google'] } as never, budget_plan: carried } as never))).toEqual(carried)
+    // A plan it cannot read is ignored.
+    for (const budget_plan of [null, {}, { platforms: 'no' }, { platforms: [{ platform: 'meta' }] }]) {
+      expect(campaignBudgetPlan(buildCampaign({ context_payload: { selected_platforms: ['google'], budget_plan } as never }))!.platforms).toEqual([
+        { platform: 'google', percent: 100, amount: null },
+      ])
+    }
   })
 })

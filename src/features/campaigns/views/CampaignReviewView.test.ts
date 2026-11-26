@@ -3,6 +3,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { ref } from 'vue'
 import CampaignReviewView from './CampaignReviewView.vue'
+import { useI18n } from '@/shared/utils/i18n'
 import type { Campaign } from '../types'
 
 vi.mock('@/features/campaigns/queries', () => ({
@@ -150,14 +151,14 @@ describe('CampaignReviewView — total budget + funnel split (F16)', () => {
 
   it('shows the per-stage split as percent and computed amounts (total × %)', async () => {
     const wrapper = await mountView()
-    expect(wrapper.find('[data-testid="funnel-budget-split"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="budget-plan"]').exists()).toBe(true)
     // 1000 × 40% / 35% / 25% — chosen so no locale grouping separators appear
     expect(wrapper.find('[data-testid="budget-split-tofu"]').text()).toBe('40% · 400')
     expect(wrapper.find('[data-testid="budget-split-mofu"]').text()).toBe('35% · 350')
     expect(wrapper.find('[data-testid="budget-split-bofu"]').text()).toBe('25% · 250')
   })
 
-  it('hides the budget row and split card when no budget/summary exists', async () => {
+  it('without a budget the plan gives the shares and no amounts', async () => {
     vi.mocked(useCampaign).mockReturnValue({
       data: ref(
         buildCampaign({ total_budget: null, summary: {} }),
@@ -166,7 +167,10 @@ describe('CampaignReviewView — total budget + funnel split (F16)', () => {
     } as never)
     const wrapper = await mountView()
     expect(wrapper.find('[data-testid="total-budget-value"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="funnel-budget-split"]').exists()).toBe(false)
+    // The chosen platform and its share; no stage split before the funnel
+    // step; no amount without a budget.
+    expect(wrapper.find('[data-testid="budget-split-platform-meta"]').text()).toBe('100%')
+    expect(wrapper.find('[data-testid="budget-split-tofu"]').exists()).toBe(false)
   })
 
   it('renders the campaign language as a badge with its native name (F22)', async () => {
@@ -649,7 +653,7 @@ const STRATEGY_GOOGLE = {
   },
 }
 
-describe('CampaignReviewView — unified budget split from strategies (QA3)', () => {
+describe('CampaignReviewView — the campaign’s budget plan (QA8, T34; A23, A60, A62)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     router = createRouter({
@@ -672,14 +676,14 @@ describe('CampaignReviewView — unified budget split from strategies (QA3)', ()
     vi.mocked(useRefineAd).mockReturnValue(fakeMutation())
   })
 
-  it('aggregates the funnel-stage split from the strategies, weighted by recommended platform shares', async () => {
+  it('shows the funnel step’s stage split, whatever the strategies say (A62)', async () => {
+    // The client's campaign: a funnel step of 25 / 25 / 50 and two
+    // strategies that had each invented a split of their own (Meta 50/0/50,
+    // Google 30/30/40). This page averaged them and read 42 / 12 / 46.
     vi.mocked(useCampaign).mockReturnValue({
       data: ref(
         buildCampaign({
-          context_payload: {
-            selected_platforms: ['meta', 'google'],
-            platform_recommendations: { budget_share: { meta: 60, google: 40 } },
-          },
+          summary: { funnel: { tofu_budget_percentage: 25, mofu_budget_percentage: 25, bofu_budget_percentage: 50 } },
         }),
       ),
       isLoading: ref(false),
@@ -690,55 +694,107 @@ describe('CampaignReviewView — unified budget split from strategies (QA3)', ()
 
     const wrapper = await mountView()
 
-    expect(wrapper.find('[data-testid="strategy-budget-split"]').exists()).toBe(true)
-    // No funnel-step fallback when strategies exist.
-    expect(wrapper.find('[data-testid="funnel-budget-split"]').exists()).toBe(false)
-
-    // Platform shares come from the recommendation's budget_share.
-    expect(wrapper.find('[data-testid="budget-split-platform-meta"]').text()).toBe('60%')
-    expect(wrapper.find('[data-testid="budget-split-platform-google"]').text()).toBe('40%')
-
-    // Stage split: 0.6×meta + 0.4×google → tofu 42, mofu 12, bofu 46 (×1000 budget).
-    expect(wrapper.find('[data-testid="budget-split-tofu"]').text()).toBe('42% · 420')
-    expect(wrapper.find('[data-testid="budget-split-mofu"]').text()).toBe('12% · 120')
-    expect(wrapper.find('[data-testid="budget-split-bofu"]').text()).toBe('46% · 460')
+    expect(wrapper.find('[data-testid="budget-split-tofu"]').text()).toBe('25% · 250')
+    expect(wrapper.find('[data-testid="budget-split-mofu"]').text()).toBe('25% · 250')
+    expect(wrapper.find('[data-testid="budget-split-bofu"]').text()).toBe('50% · 500')
   })
 
-  it('weights platforms equally when no recommendation shares exist', async () => {
+  it('weights the chosen platforms by suitability, not by the recommendation’s own split (A60)', async () => {
+    // The AI scored Google 86 and LinkedIn 79 and recommended those two; the
+    // user chose Google and Meta (64). Meta had no recommended share, so it
+    // used to fall back to an equal split.
     vi.mocked(useCampaign).mockReturnValue({
       data: ref(
-        buildCampaign({ context_payload: { selected_platforms: ['meta', 'google'] } }),
+        buildCampaign({
+          context_payload: {
+            selected_platforms: ['google', 'meta'],
+            platform_recommendations: {
+              recommendations: [
+                { platform: 'google', suitability_score: 86, recommended: true, budget_share: 52 },
+                { platform: 'linkedin', suitability_score: 79, recommended: true, budget_share: 48 },
+                { platform: 'meta', suitability_score: 64, recommended: false },
+              ],
+            },
+          },
+        }),
       ),
       isLoading: ref(false),
     } as never)
-    vi.mocked(useAdsStrategy).mockReturnValue({
-      data: ref({ success: true, strategies: [STRATEGY_META, STRATEGY_GOOGLE] }),
-    } as never)
 
     const wrapper = await mountView()
 
-    expect(wrapper.find('[data-testid="budget-split-platform-meta"]').text()).toBe('50%')
-    expect(wrapper.find('[data-testid="budget-split-platform-google"]').text()).toBe('50%')
-    // 0.5×meta(tofu 50) + 0.5×google(tofu 30) = 40; mofu 15; bofu 45.
-    expect(wrapper.find('[data-testid="budget-split-tofu"]').text()).toBe('40% · 400')
-    expect(wrapper.find('[data-testid="budget-split-mofu"]').text()).toBe('15% · 150')
-    expect(wrapper.find('[data-testid="budget-split-bofu"]').text()).toBe('45% · 450')
+    expect(wrapper.find('[data-testid="budget-split-platform-google"]').text()).toBe('58% · 580')
+    expect(wrapper.find('[data-testid="budget-split-platform-meta"]').text()).toBe('42% · 420')
+    // Each chosen platform is named once.
+    expect(wrapper.findAll('[data-testid^="budget-split-platform-"]')).toHaveLength(2)
   })
 
-  it('falls back to the funnel-step split when no strategies exist', async () => {
+  it('takes the plan the server sends', async () => {
     vi.mocked(useCampaign).mockReturnValue({
-      data: ref(buildReadyCampaign()),
+      data: ref(
+        buildCampaign({
+          budget_plan: {
+            total_budget: 1000,
+            currency: 'USD',
+            platforms: [
+              { platform: 'meta', percent: 20, amount: 200 },
+              { platform: 'google', percent: 80, amount: 800 },
+            ],
+            stages: [
+              { stage: 'tofu', percent: 10, amount: 100 },
+              { stage: 'mofu', percent: 30, amount: 300 },
+              { stage: 'bofu', percent: 60, amount: 600 },
+            ],
+          },
+        } as never),
+      ),
       isLoading: ref(false),
-    } as never)
-    vi.mocked(useAdsStrategy).mockReturnValue({
-      data: ref({ success: true, strategies: [] }),
     } as never)
 
     const wrapper = await mountView()
 
-    expect(wrapper.find('[data-testid="strategy-budget-split"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="funnel-budget-split"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="budget-split-tofu"]').text()).toBe('40% · 400')
+    // The flags say Meta alone; the plan says otherwise.
+    expect(wrapper.find('[data-testid="budget-split-platform-google"]').text()).toBe('80% · 800')
+    expect(wrapper.find('[data-testid="budget-split-platform-meta"]').text()).toBe('20% · 200')
+    expect(wrapper.find('[data-testid="budget-split-bofu"]').text()).toBe('60% · 600')
+  })
+
+  it('splits the platforms evenly when nothing is recorded, and shows them alone before the funnel step', async () => {
+    vi.mocked(useCampaign).mockReturnValue({
+      data: ref(buildCampaign({ context_payload: { selected_platforms: ['meta', 'google'] }, summary: {} })),
+      isLoading: ref(false),
+    } as never)
+
+    const wrapper = await mountView()
+
+    expect(wrapper.find('[data-testid="budget-split-platform-meta"]').text()).toBe('50% · 500')
+    expect(wrapper.find('[data-testid="budget-split-platform-google"]').text()).toBe('50% · 500')
+    expect(wrapper.find('[data-testid="budget-split-tofu"]').exists()).toBe(false)
+  })
+
+  it('words the plan in the panel’s language', async () => {
+    const { setLang } = useI18n()
+    setLang('fa')
+    try {
+      vi.mocked(useCampaign).mockReturnValue({
+        data: ref(
+          buildCampaign({
+            total_budget: 50000000,
+            currency: 'IRT',
+            context_payload: { selected_platforms: ['google', 'meta'], platform_recommendations: { budget_share: { google: 57, meta: 43 } } },
+            summary: { funnel: { tofu_budget_percentage: 25, mofu_budget_percentage: 25, bofu_budget_percentage: 50 } },
+          }),
+        ),
+        isLoading: ref(false),
+      } as never)
+      const wrapper = await mountView()
+
+      expect(wrapper.find('[data-testid="total-budget-value"]').text()).toBe('۵۰٬۰۰۰٬۰۰۰ تومان')
+      expect(wrapper.find('[data-testid="budget-split-platform-google"]').text()).toBe('۵۷٪ · ۲۸٬۵۰۰٬۰۰۰')
+      expect(wrapper.find('[data-testid="budget-split-bofu"]').text()).toBe('۵۰٪ · ۲۵٬۰۰۰٬۰۰۰')
+    } finally {
+      setLang('en')
+    }
   })
 })
 
@@ -819,7 +875,7 @@ describe('CampaignReviewView — QA5 fixes', () => {
     vi.mocked(useRefineAd).mockReturnValue(fakeMutation())
   })
 
-  it('renders the strategy split from the BARE ads-strategy array the backend returns (QA5-img27)', async () => {
+  it('the plan does not depend on how the strategies are returned (QA5-img27)', async () => {
     vi.mocked(useCampaign).mockReturnValue({
       data: ref(
         buildCampaign({
@@ -838,13 +894,12 @@ describe('CampaignReviewView — QA5 fixes', () => {
 
     const wrapper = await mountView()
 
-    expect(wrapper.find('[data-testid="strategy-budget-split"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="funnel-budget-split"]').exists()).toBe(false)
-    // Platforms derived from step_type; shares from the recommendation weights.
-    expect(wrapper.find('[data-testid="budget-split-platform-meta"]').text()).toBe('45%')
-    expect(wrapper.find('[data-testid="budget-split-platform-google"]').text()).toBe('55%')
-    // 0.45×20 + 0.55×20 = 20 (×1000 budget).
-    expect(wrapper.find('[data-testid="budget-split-tofu"]').text()).toBe('20% · 200')
+    expect(wrapper.find('[data-testid="budget-plan"]').exists()).toBe(true)
+    // An older result kept its split as a map; the stage split is the funnel
+    // step's, not an average of the strategies (40, not 20).
+    expect(wrapper.find('[data-testid="budget-split-platform-meta"]').text()).toBe('45% · 450')
+    expect(wrapper.find('[data-testid="budget-split-platform-google"]').text()).toBe('55% · 550')
+    expect(wrapper.find('[data-testid="budget-split-tofu"]').text()).toBe('40% · 400')
   })
 
   it('shows the same Campaign Progress percent as the campaign cards — shared helper (QA5-taza5)', async () => {

@@ -760,6 +760,155 @@ export function getCampaignStepStatuses(campaign: Campaign): Record<CampaignStep
 
 // ── Total budget + funnel split (F16) ─────────────────────
 
+export interface BudgetPlanShare {
+  /** Percent of the campaign's total budget. */
+  percent: number
+  /** In the campaign's currency; null when the campaign has no budget. */
+  amount: number | null
+}
+
+export interface BudgetPlan {
+  total_budget: number | null
+  currency: string | null
+  /** The selected platforms, largest share first. */
+  platforms: (BudgetPlanShare & { platform: CampaignAdPlatform })[]
+  /** The funnel step's split; empty before that step. */
+  stages: (BudgetPlanShare & { stage: 'tofu' | 'mofu' | 'bofu' })[]
+}
+
+/**
+ * The campaign's budget plan (QA8, T34; client A23, A60, A62).
+ *
+ * Three pages showed three splits for one campaign. The platform share came
+ * off the recommendation's own split — which covers the recommended
+ * platforms only — and the review page averaged the strategies' stage
+ * splits, so it disagreed with the funnel step the user had approved.
+ *
+ * The server makes the plan (`CampaignSerializer.budget_plan`). For a payload
+ * from before it existed the same rule is applied here: the selected
+ * platforms weighted by suitability score (by their recorded share for a
+ * result that kept no score; evenly with neither), and the stages as the
+ * funnel step split them.
+ */
+export function campaignBudgetPlan(campaign: Campaign | null | undefined): BudgetPlan | null {
+  if (!campaign) return null
+  return carriedBudgetPlan((campaign as { budget_plan?: unknown }).budget_plan) ?? deriveBudgetPlan(campaign)
+}
+
+const PLAN_STAGES: Array<'tofu' | 'mofu' | 'bofu'> = ['tofu', 'mofu', 'bofu']
+const PLAN_PLATFORMS: CampaignAdPlatform[] = ['meta', 'google', 'linkedin']
+
+function planAmount(campaign: Campaign, percent: number): number | null {
+  const total = Number(campaign.total_budget)
+  return campaign.total_budget != null && Number.isFinite(total) ? Math.round(total * percent) / 100 : null
+}
+
+function planNumber(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return value
+}
+
+/** Whole percents summing to 100; the largest takes the rounding remainder. */
+function planPercents(weights: Record<string, number>): Record<string, number> {
+  const keys = Object.keys(weights)
+  const total = keys.reduce((sum, key) => sum + Math.max(0, weights[key]), 0)
+  const base = keys.map((key) => ({ key, value: total > 0 ? (Math.max(0, weights[key]) / total) * 100 : 100 / keys.length }))
+  const rounded = base.map((item) => ({ key: item.key, percent: Math.floor(item.value) }))
+  let remainder = 100 - rounded.reduce((sum, item) => sum + item.percent, 0)
+  for (const item of [...base].sort((a, b) => b.value - a.value)) {
+    if (remainder <= 0) break
+    rounded.find((it) => it.key === item.key)!.percent += 1
+    remainder -= 1
+  }
+  return Object.fromEntries(rounded.map((item) => [item.key, item.percent]))
+}
+
+function carriedBudgetPlan(value: unknown): BudgetPlan | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as { platforms?: unknown; stages?: unknown; total_budget?: unknown; currency?: unknown }
+  if (!Array.isArray(raw.platforms) || !Array.isArray(raw.stages)) return null
+  const share = (item: unknown): BudgetPlanShare | null => {
+    if (!item || typeof item !== 'object') return null
+    const percent = planNumber((item as { percent?: unknown }).percent)
+    if (percent == null) return null
+    const amount = planNumber((item as { amount?: unknown }).amount)
+    return { percent, amount }
+  }
+  const platforms: BudgetPlan['platforms'] = []
+  for (const item of raw.platforms) {
+    const platform = (item as { platform?: unknown })?.platform
+    const entry = share(item)
+    if (entry && (PLAN_PLATFORMS as unknown[]).includes(platform)) platforms.push({ ...entry, platform: platform as CampaignAdPlatform })
+  }
+  const stages: BudgetPlan['stages'] = []
+  for (const item of raw.stages) {
+    const stage = (item as { stage?: unknown })?.stage
+    const entry = share(item)
+    if (entry && (PLAN_STAGES as unknown[]).includes(stage)) stages.push({ ...entry, stage: stage as BudgetPlan['stages'][number]['stage'] })
+  }
+  return { total_budget: planNumber(raw.total_budget), currency: typeof raw.currency === 'string' ? raw.currency : null, platforms, stages }
+}
+
+function deriveBudgetPlan(campaign: Campaign): BudgetPlan {
+  const selected = ((campaign.context_payload as { selected_platforms?: unknown } | undefined)?.selected_platforms)
+  // In the platform order, so a rounding remainder lands where the server's does.
+  const platforms = (Array.isArray(selected) ? selected : [])
+    .map((p) => String(p ?? '').trim().toLowerCase())
+    .filter((p, index, all): p is CampaignAdPlatform => (PLAN_PLATFORMS as string[]).includes(p) && all.indexOf(p) === index)
+    .sort((a, b) => PLAN_PLATFORMS.indexOf(a) - PLAN_PLATFORMS.indexOf(b))
+  const recommendations = (
+    (campaign.context_payload as { platform_recommendations?: { recommendations?: unknown } } | undefined)
+      ?.platform_recommendations?.recommendations
+  )
+  const scores: Record<string, number> = {}
+  const shares: Record<string, number> = {}
+  for (const item of Array.isArray(recommendations) ? recommendations : []) {
+    const platform = String((item as { platform?: unknown })?.platform ?? '').trim().toLowerCase()
+    if (!platforms.includes(platform as CampaignAdPlatform)) continue
+    const score = planNumber((item as { suitability_score?: unknown })?.suitability_score)
+    const share = planNumber((item as { budget_share?: unknown })?.budget_share)
+    if (score != null && score > 0) scores[platform] = score
+    if (share != null && share > 0) shares[platform] = share
+  }
+  const mean = Object.values(scores).reduce((a, b) => a + b, 0) / (Object.keys(scores).length || 1)
+  // An older result kept its split as a map instead of on each recommendation.
+  const recordedMap = (
+    (campaign.context_payload as { platform_recommendations?: { budget_share?: unknown } } | undefined)
+      ?.platform_recommendations?.budget_share
+  )
+  if (!Object.keys(scores).length && !Object.keys(shares).length && recordedMap && typeof recordedMap === 'object') {
+    for (const [platform, value] of Object.entries(recordedMap as Record<string, unknown>)) {
+      const share = planNumber(value)
+      const key = platform.trim().toLowerCase()
+      if (share != null && share > 0 && (PLAN_PLATFORMS as string[]).includes(key)) shares[key] = share
+    }
+  }
+  const weights: Record<string, number> = {}
+  for (const platform of platforms) {
+    weights[platform] = Object.keys(scores).length ? (scores[platform] ?? mean) : (shares[platform] ?? 1)
+  }
+  const platformPercents = planPercents(weights)
+  const funnel = (campaign.summary as { funnel?: Record<string, unknown> } | undefined)?.funnel
+  const stageWeights: Record<string, number> = {}
+  for (const stage of PLAN_STAGES) {
+    const value = planNumber(funnel?.[`${stage}_budget_percentage`])
+    if (value != null) stageWeights[stage] = Math.max(0, value)
+  }
+  const stagePercents = planPercents(stageWeights)
+  return {
+    total_budget: campaign.total_budget != null ? planNumber(Number(campaign.total_budget)) : null,
+    currency: campaign.currency || null,
+    platforms: Object.entries(platformPercents)
+      .map(([platform, percent]) => ({ platform: platform as CampaignAdPlatform, percent, amount: planAmount(campaign, percent) }))
+      .sort((a, b) => b.percent - a.percent),
+    stages: Object.entries(stagePercents).map(([stage, percent]) => ({
+      stage: stage as BudgetPlan['stages'][number]['stage'],
+      percent,
+      amount: planAmount(campaign, percent),
+    })),
+  }
+}
+
 /** "USD 1,000" style display for a campaign's total budget; null when unset. */
 export function formatCampaignBudget(campaign: Pick<Campaign, 'total_budget' | 'currency'>): string | null {
   const amount = Number(campaign.total_budget)

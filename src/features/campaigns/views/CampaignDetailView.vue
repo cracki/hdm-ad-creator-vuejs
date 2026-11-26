@@ -10,13 +10,13 @@ import {
 } from 'lucide-vue-next'
 import Topbar from '@/layout/Topbar.vue'
 import { useI18n, languageNativeLabel } from '@/shared/utils/i18n'
-import { formatNumber, formatPercent, formatDate as formatPanelDate } from '@/shared/utils/format'
+import { formatNumber, formatPercent, formatMoney, formatDate as formatPanelDate } from '@/shared/utils/format'
 import Breadcrumb from '@/shared/components/Breadcrumb.vue'
 import BrandContextPanel from '@/shared/components/BrandContextPanel.vue'
 import { useConfetti } from '@/shared/composables/useConfetti'
 import { useCampaign, useCampaignVisuals } from '../queries'
 import { exportCampaignPDF, exportCampaignPPTX, formatBudgetAllocation } from '@/shared/utils/exportCampaign'
-import { formatCampaignBudget, getFunnelBudgetSplit, getPpcReadyCounts, resolveBrandContext } from '../types'
+import { campaignBudgetPlan, getFunnelBudgetSplit, getPpcReadyCounts, resolveBrandContext } from '../types'
 import {
   CAMPAIGN_STEP_COUNT,
   CAMPAIGN_STEPS,
@@ -141,10 +141,28 @@ const contentSummary = computed(() => summary.value.content_strategy)
 const selectedPlatforms = computed<string[]>(() => contextPayload.value.selected_platforms || [])
 
 // Total budget + per-stage split amounts (F16); allocation as structured dict (F16 fix)
-const totalBudgetText = computed(() => (campaign.value ? formatCampaignBudget(campaign.value) : null))
+const totalBudgetText = computed(() =>
+  campaign.value ? formatMoney(campaign.value.total_budget, campaign.value.currency, lang.value) : null,
+)
 const funnelSplit = computed(() => (campaign.value ? getFunnelBudgetSplit(campaign.value) : null))
+// QA8 (T34): the platform split is the campaign's budget plan. The PPC step's
+// own suggestion is shown only until the platforms are chosen — it was made
+// before them and used to contradict the plan.
+const budgetPlan = computed(() => campaignBudgetPlan(campaign.value))
+const PLATFORM_NAMES: Record<string, () => string> = {
+  meta: () => t('platform.meta'),
+  google: () => t('platform.google'),
+  linkedin: () => t('platform.linkedin'),
+}
+const planPlatformRows = computed(() =>
+  (budgetPlan.value?.platforms ?? []).map((row) => ({
+    ...row,
+    label: PLATFORM_NAMES[row.platform]?.() ?? row.platform,
+    currency: budgetPlan.value?.currency ?? campaign.value?.currency,
+  })),
+)
 const budgetAllocationText = computed(() =>
-  formatBudgetAllocation(ppcSummary.value?.recommended_initial_budget_allocation),
+  planPlatformRows.value.length ? '' : formatBudgetAllocation(ppcSummary.value?.recommended_initial_budget_allocation),
 )
 
 // QA6-photo14 (FE robustness): "PPC Ready: X of Y" — both numbers from the
@@ -508,7 +526,7 @@ function getStepStatusLabel(key: CampaignStepKey): string {
         </div>
 
         <!-- PPC Budget Allocation -->
-        <div v-if="budgetAllocationText" class="surface-card overflow-hidden" data-testid="budget-allocation">
+        <div v-if="budgetAllocationText || planPlatformRows.length" class="surface-card overflow-hidden" data-testid="budget-allocation">
           <button
             class="w-full p-4 flex items-center justify-between hover:bg-muted/5 transition"
             @click="toggleSection('ppc')"
@@ -520,7 +538,22 @@ function getStepStatusLabel(key: CampaignStepKey): string {
             <component :is="expandedSections.ppc ? ChevronUp : ChevronDown" class="h-4 w-4 text-muted-foreground" />
           </button>
           <div v-if="expandedSections.ppc" class="px-4 pb-4 space-y-3 border-t border-border/30">
-            <p class="text-sm text-muted-foreground mt-3 leading-relaxed">{{ budgetAllocationText }}</p>
+            <!-- The campaign's budget plan, by platform (QA8, T34) -->
+            <div v-if="planPlatformRows.length" class="mt-3 space-y-2" data-testid="budget-plan-platforms">
+              <div v-for="row in planPlatformRows" :key="row.platform" class="flex items-center gap-3 text-xs">
+                <span class="w-32 sm:w-40 text-muted-foreground shrink-0">{{ row.label }}</span>
+                <div class="flex-1 h-2 rounded-full bg-muted/20 overflow-hidden">
+                  <div class="h-full bg-accent-cyan rounded-full" :style="{ width: Math.min(row.percent, 100) + '%' }" />
+                </div>
+                <span
+                  class="font-medium w-40 sm:w-48 text-end shrink-0"
+                  :data-testid="'budget-plan-platform-' + row.platform"
+                >
+                  {{ formatPercent(row.percent, lang) }}<template v-if="row.amount != null"> · {{ formatMoney(row.amount, row.currency, lang) }}</template>
+                </span>
+              </div>
+            </div>
+            <p v-else class="text-sm text-muted-foreground mt-3 leading-relaxed">{{ budgetAllocationText }}</p>
             <div v-if="ppcSummary.top_ranked_services?.length" class="mt-2">
               <div class="text-xs text-muted-foreground mb-1.5">{{ t('cd.topServices' as any) }}</div>
               <div class="space-y-1">
@@ -588,7 +621,7 @@ function getStepStatusLabel(key: CampaignStepKey): string {
                   <div class="h-full bg-accent-cyan rounded-full" :style="{ width: funnelSummary.tofu_budget_percentage + '%' }" />
                 </div>
                 <span class="text-xs font-medium w-24 text-end">
-                  {{ funnelSummary.tofu_budget_percentage }}%<template v-if="funnelSplit?.tofu.amount != null"> · {{ funnelSplit.tofu.amount.toLocaleString() }}</template>
+                  {{ formatPercent(funnelSummary.tofu_budget_percentage, lang) }}<template v-if="funnelSplit?.tofu.amount != null"> · {{ formatMoney(funnelSplit.tofu.amount, campaign.currency, lang) }}</template>
                 </span>
               </div>
               <div class="flex items-center gap-3">
@@ -597,7 +630,7 @@ function getStepStatusLabel(key: CampaignStepKey): string {
                   <div class="h-full bg-accent-amber rounded-full" :style="{ width: funnelSummary.mofu_budget_percentage + '%' }" />
                 </div>
                 <span class="text-xs font-medium w-24 text-end">
-                  {{ funnelSummary.mofu_budget_percentage }}%<template v-if="funnelSplit?.mofu.amount != null"> · {{ funnelSplit.mofu.amount.toLocaleString() }}</template>
+                  {{ formatPercent(funnelSummary.mofu_budget_percentage, lang) }}<template v-if="funnelSplit?.mofu.amount != null"> · {{ formatMoney(funnelSplit.mofu.amount, campaign.currency, lang) }}</template>
                 </span>
               </div>
               <div class="flex items-center gap-3">
@@ -606,7 +639,7 @@ function getStepStatusLabel(key: CampaignStepKey): string {
                   <div class="h-full bg-accent-magenta rounded-full" :style="{ width: funnelSummary.bofu_budget_percentage + '%' }" />
                 </div>
                 <span class="text-xs font-medium w-24 text-end">
-                  {{ funnelSummary.bofu_budget_percentage }}%<template v-if="funnelSplit?.bofu.amount != null"> · {{ funnelSplit.bofu.amount.toLocaleString() }}</template>
+                  {{ formatPercent(funnelSummary.bofu_budget_percentage, lang) }}<template v-if="funnelSplit?.bofu.amount != null"> · {{ formatMoney(funnelSplit.bofu.amount, campaign.currency, lang) }}</template>
                 </span>
               </div>
             </div>
