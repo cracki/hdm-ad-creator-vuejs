@@ -1,3 +1,4 @@
+import { watch } from 'vue'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/features/auth/store'
 import { shouldRecover, hasRecoveryAttempted, markRecoveryAttempt, clearRecoveryFlag } from '@/shared/utils/dynamicImportRecovery'
@@ -253,6 +254,7 @@ const router = createRouter({
 
 router.beforeEach(async (to, _from, next) => {
   const auth = useAuthStore()
+  startSessionWatcher(auth)
 
   if (!auth.isInitialized) {
     await auth.initAuth()
@@ -268,6 +270,27 @@ router.beforeEach(async (to, _from, next) => {
 
   next()
 })
+
+// QA8 (A53): the guard runs on navigation only. When the session ended while
+// a page was open — another tab logged out — the page kept showing a
+// signed-in shell with no session behind it (seen live: the store was
+// cleared, the page stayed). Leave for the login page as soon as the session
+// is gone. Started from the first navigation, when the store exists.
+let sessionWatcherStarted = false
+
+function startSessionWatcher(auth: ReturnType<typeof useAuthStore>) {
+  if (sessionWatcherStarted) return
+  sessionWatcherStarted = true
+  watch(
+    () => auth.isAuthenticated,
+    (authenticated) => {
+      if (authenticated) return
+      const current = router.currentRoute.value
+      if (current.name === 'login' || !current.meta.requiresAuth) return
+      router.push({ name: 'login', query: { redirect: current.fullPath } })
+    },
+  )
+}
 
 // QA5: after a deploy the old hashed chunks are gone from the server, so
 // browsers running a stale service worker / cached shell fail lazy route
