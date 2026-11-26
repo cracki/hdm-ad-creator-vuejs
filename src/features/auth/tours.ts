@@ -5,7 +5,9 @@ const isMobile = () => window.innerWidth < 1024
 
 export const welcomeTour: TourDefinition = {
   id: 'welcome',
-  routeNames: ['__welcome__'],
+  // QA8 (new finding 7): the product tour starts by itself in one place only —
+  // the dashboard — after the first login.
+  routeNames: ['dashboard'],
   autoStartOnFirstVisit: true,
   autoStartDelay: 1500,
   steps: [

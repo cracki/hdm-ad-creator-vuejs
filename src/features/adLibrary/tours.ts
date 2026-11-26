@@ -3,8 +3,6 @@ import type { TourDefinition } from '@/shared/composables/useProductTour'
 export const adLibraryBrowserTour: TourDefinition = {
   id: 'ad-library-browser',
   routeNames: ['ad-library'],
-  autoStartOnFirstVisit: true,
-  autoStartDelay: 1200,
   steps: [
     {
       target: '[data-tour="adlib.browser.angles"]',

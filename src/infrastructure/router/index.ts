@@ -1,6 +1,8 @@
 import { watch } from 'vue'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/features/auth/store'
+import { useProductTour } from '@/shared/composables/useProductTour'
+import { welcomeTour } from '@/features/auth/tours'
 import { shouldRecover, hasRecoveryAttempted, markRecoveryAttempt, clearRecoveryFlag } from '@/shared/utils/dynamicImportRecovery'
 
 const routes: RouteRecordRaw[] = [
@@ -291,6 +293,21 @@ function startSessionWatcher(auth: ReturnType<typeof useAuthStore>) {
     },
   )
 }
+
+// QA8 (new finding 7): the product tour starts by itself in one place only —
+// the dashboard, once — and belongs to the page it started on. Both halves
+// live here because the order matters: this hook runs AFTER the layout's own
+// route watcher, so a layout-side "offer" and a router-side "teardown" cancelled
+// each other (the tour never started), and a layout-side teardown alone never
+// ran when the layout itself was unmounted (its tooltip stayed over the login
+// page — seen live).
+router.afterEach((to) => {
+  const tour = useProductTour()
+  tour.registerTour(welcomeTour)
+  tour.cancelAutoStart()
+  if (tour.isActive.value) tour.stopTour()
+  if (to.name === 'dashboard') tour.autoStartForRoute('dashboard')
+})
 
 // QA5: after a deploy the old hashed chunks are gone from the server, so
 // browsers running a stale service worker / cached shell fail lazy route

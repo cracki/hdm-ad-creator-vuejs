@@ -1259,6 +1259,8 @@ export const translations = {
   'tour.prev': { en: 'Previous', ar: 'السابق', fa: 'قبلی' },
   'tour.next': { en: 'Next', ar: 'التالي', fa: 'بعدی' },
   'tour.finish': { en: 'Got it!', ar: 'فهمت!', fa: 'فهمیدم!' },
+  // QA8: the tour's close button had no accessible name
+  'tour.close': { en: 'Close the tour', ar: 'إغلاق الجولة', fa: 'بستن راهنما' },
   'tour.startTour': { en: 'Start tour', ar: 'بدء الجولة', fa: 'شروع تور' },
 
   // Welcome tour (desktop sidebar)

@@ -1,21 +1,18 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import AppSidebar from './Sidebar.vue'
 import MobileBottomNav from './MobileBottomNav.vue'
-import { useProductTour } from '@/shared/composables/useProductTour'
-import { welcomeTour } from '@/features/auth/tours'
 import { useVisualSettings } from '@/shared/composables/useVisualSettings'
 import { useAuthStore } from '@/features/auth/store'
 
-const { registerTour, autoStartForRoute, isActive, stopTour } = useProductTour()
+// QA8 (new finding 7): the product tour is started and torn down by the
+// router (see infrastructure/router) — not here. This layout kept its own
+// route watcher for it, which was disposed before it ran whenever the layout
+// itself was unmounted, and whose "start" the router's teardown cancelled.
 const visualSettings = useVisualSettings()
 const auth = useAuthStore()
-const route = useRoute()
 
 onMounted(() => {
-  registerTour(welcomeTour)
-  autoStartForRoute('__welcome__')
   if (auth.user) {
     visualSettings.initForUser(auth.user.user_uuid)
   }
@@ -23,12 +20,6 @@ onMounted(() => {
 
 watch(() => auth.user, (user) => {
   visualSettings.initForUser(user?.user_uuid)
-})
-
-// Navigating away tears the tour down WITHOUT persisting completion — only
-// an explicit dismissal (X / backdrop) or finishing marks it done (QA fix 4).
-watch(() => route.name, () => {
-  if (isActive.value) stopTour()
 })
 </script>
 

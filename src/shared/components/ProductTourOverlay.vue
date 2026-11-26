@@ -194,6 +194,10 @@ function handleDismiss() {
   dismiss()
 }
 
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && isActive.value) dismiss()
+}
+
 watch([currentStepIndex, isActive], () => {
   if (waitTimer) { clearTimeout(waitTimer); waitTimer = null }
   // Invalidate any in-flight measurement for the previous step and drop any
@@ -204,6 +208,7 @@ watch([currentStepIndex, isActive], () => {
 }, { immediate: true })
 
 onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
   const observer = new MutationObserver(onDirChange)
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] })
   // QA4-img30 (c): keep the ring glued to the target while a step is active —
@@ -212,6 +217,7 @@ onMounted(() => {
   window.addEventListener('resize', scheduleReMeasure, { passive: true })
   window.addEventListener('scroll', scheduleReMeasure, { passive: true, capture: true })
   onUnmounted(() => {
+    window.removeEventListener('keydown', handleKeydown)
     observer.disconnect()
     window.removeEventListener('resize', scheduleReMeasure)
     window.removeEventListener('scroll', scheduleReMeasure, { capture: true })
@@ -227,15 +233,22 @@ onUnmounted(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="isActive" class="fixed inset-0 z-[9999]">
-      <!-- SVG cutout backdrop — clicking it dismisses (and persists) the tour -->
-      <svg class="absolute inset-0 w-full h-full" :viewBox="`0 0 ${vpWidth} ${vpHeight}`" style="pointer-events: auto" @click="handleDismiss">
+    <!--
+      QA8 (new finding 7): the tour is a guide, not a modal. The whole layer
+      ignores the pointer and only the tooltip takes it, so the page stays
+      usable while the tour is open (the backdrop used to swallow every click
+      — it blocked "logout" in the live check). It is dismissed with its
+      labelled close button or Escape.
+    -->
+    <div v-if="isActive" data-testid="product-tour" class="fixed inset-0 z-[9999] pointer-events-none">
+      <!-- Soft shade with a cutout around the highlighted element -->
+      <svg class="absolute inset-0 w-full h-full" :viewBox="`0 0 ${vpWidth} ${vpHeight}`" aria-hidden="true">
         <defs>
           <clipPath id="tour-cutout">
             <path :d="cutoutPath" clip-rule="evenodd" />
           </clipPath>
         </defs>
-        <rect x="0" y="0" :width="vpWidth" :height="vpHeight" fill="rgba(0,0,0,0.6)" clip-path="url(#tour-cutout)" />
+        <rect x="0" y="0" :width="vpWidth" :height="vpHeight" fill="rgba(0,0,0,0.25)" clip-path="url(#tour-cutout)" />
       </svg>
 
       <!-- Highlight ring -->
@@ -253,15 +266,22 @@ onUnmounted(() => {
       <!-- Tooltip -->
       <div
         dir="auto"
+        role="dialog"
+        aria-live="polite"
         data-testid="tour-tooltip"
-        class="fixed p-5 z-[10000] transition-all duration-300 rounded-xl border border-border/60 shadow-2xl bg-popover"
+        class="fixed p-5 z-[10000] pointer-events-auto transition-all duration-300 rounded-xl border border-border/60 shadow-2xl bg-popover"
         :style="tooltipStyle"
       >
         <div class="flex items-start justify-between mb-3">
           <div class="text-xs font-semibold text-primary uppercase tracking-wider" dir="ltr">
             {{ currentStepIndex + 1 }} &#x200e;/ {{ totalSteps }}
           </div>
-          <button data-loc="product-tour.close-btn" class="h-7 w-7 grid place-items-center rounded-md hover:bg-overlay-medium text-muted-foreground transition" @click="handleDismiss">
+          <button
+            data-loc="product-tour.close-btn"
+            :aria-label="t('tour.close')"
+            class="h-7 w-7 grid place-items-center rounded-md hover:bg-overlay-medium text-muted-foreground transition"
+            @click="handleDismiss"
+          >
             <X class="h-4 w-4" />
           </button>
         </div>

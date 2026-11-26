@@ -4,8 +4,6 @@ import { tourTargetExists } from '@/shared/composables/useProductTour'
 export const marketIntelligenceTour: TourDefinition = {
   id: 'market-intelligence',
   routeNames: ['market-intelligence'],
-  autoStartOnFirstVisit: true,
-  autoStartDelay: 1200,
   steps: [
     {
       // QA fix 4: "Select Brand" must highlight the brand <select> input —

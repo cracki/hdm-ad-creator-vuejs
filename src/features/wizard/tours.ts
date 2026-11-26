@@ -3,8 +3,6 @@ import type { TourDefinition } from '@/shared/composables/useProductTour'
 export const wizardTour: TourDefinition = {
   id: 'campaign-wizard',
   routeNames: ['campaign-wizard', 'campaign-wizard-step'],
-  autoStartOnFirstVisit: true,
-  autoStartDelay: 1500,
   steps: [
     {
       target: '[data-tour="wizard.progress-bar"]',

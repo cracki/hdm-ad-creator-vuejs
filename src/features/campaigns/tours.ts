@@ -3,8 +3,6 @@ import type { TourDefinition } from '@/shared/composables/useProductTour'
 export const campaignsListTour: TourDefinition = {
   id: 'campaigns-list',
   routeNames: ['campaigns'],
-  autoStartOnFirstVisit: true,
-  autoStartDelay: 1200,
   steps: [
     {
       target: '[data-tour="campaigns.list.search-input"]',
@@ -30,8 +28,6 @@ export const campaignsListTour: TourDefinition = {
 export const campaignDetailTour: TourDefinition = {
   id: 'campaign-detail',
   routeNames: ['campaign-detail'],
-  autoStartOnFirstVisit: true,
-  autoStartDelay: 1500,
   steps: [
     {
       target: '[data-tour="campaigns.detail.header"]',

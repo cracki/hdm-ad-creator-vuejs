@@ -3,8 +3,6 @@ import type { TourDefinition } from '@/shared/composables/useProductTour'
 export const brandsListTour: TourDefinition = {
   id: 'brands-list',
   routeNames: ['brands'],
-  autoStartOnFirstVisit: true,
-  autoStartDelay: 1200,
   steps: [
     {
       target: '[data-tour="brands.list.search-input"]',
@@ -30,8 +28,6 @@ export const brandsListTour: TourDefinition = {
 export const brandDetailTour: TourDefinition = {
   id: 'brand-detail',
   routeNames: ['brand-detail'],
-  autoStartOnFirstVisit: true,
-  autoStartDelay: 1200,
   steps: [
     {
       target: '[data-tour="brands.detail.header"]',
@@ -51,8 +47,6 @@ export const brandDetailTour: TourDefinition = {
 export const brandAnalysisTour: TourDefinition = {
   id: 'brand-analysis',
   routeNames: ['brand-analysis', 'brand-analysis-run'],
-  autoStartOnFirstVisit: true,
-  autoStartDelay: 1500,
   steps: [
     {
       target: '[data-tour="brands.analysis.type-selector"]',

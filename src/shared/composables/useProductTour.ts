@@ -230,7 +230,22 @@ function close() {
   dismiss()
 }
 
+// QA8 (new finding 7): the start is delayed so the page can settle, and the
+// timer used to be unowned — a user who navigated within the delay got the
+// tour on the NEXT page. There is one pending start at most, and leaving the
+// route cancels it.
+let autoStartTimer: ReturnType<typeof setTimeout> | null = null
+
+/** Cancel a scheduled automatic start (the user left the page). */
+function cancelAutoStart() {
+  if (autoStartTimer !== null) {
+    clearTimeout(autoStartTimer)
+    autoStartTimer = null
+  }
+}
+
 function autoStartForRoute(routeName: string) {
+  cancelAutoStart()
   for (const def of registry.values()) {
     if (
       def.routeNames.includes(routeName) &&
@@ -238,7 +253,10 @@ function autoStartForRoute(routeName: string) {
       !hasCompletedTour(def.id)
     ) {
       const delay = def.autoStartDelay ?? 1200
-      setTimeout(() => startTour(def.id), delay)
+      autoStartTimer = setTimeout(() => {
+        autoStartTimer = null
+        startTour(def.id)
+      }, delay)
       return
     }
   }
@@ -264,6 +282,7 @@ export function useProductTour() {
     stopTour,
     finish,
     autoStartForRoute,
+    cancelAutoStart,
     hasCompletedTour,
     markTourCompleted,
     resetTourCompletion,
