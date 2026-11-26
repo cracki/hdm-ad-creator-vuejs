@@ -3,6 +3,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { ref } from 'vue'
 import CampaignListView from './CampaignListView.vue'
+import { useI18n } from '@/shared/utils/i18n'
 import type { Campaign } from '../types'
 
 vi.mock('../queries', () => ({
@@ -103,8 +104,8 @@ describe('CampaignListView — truthful card status (MOM باگ۶)', () => {
     expect(platforms.text()).toContain('Meta (Facebook & Instagram)')
     expect(platforms.text()).toContain('Google Ads')
 
-    // Steps cell: completed/total (6/6), not the raw steps_count.
-    expect(wrapper.find('[data-testid="campaign-card-steps"]').text()).toContain('6 / 6')
+    // Steps cell: the campaign's nine steps, all done (QA8, T33).
+    expect(wrapper.find('[data-testid="campaign-card-steps"]').text()).toContain('9 / 9')
   })
 
   it('shows step progress as completed/total instead of the raw steps_count', async () => {
@@ -118,23 +119,25 @@ describe('CampaignListView — truthful card status (MOM باگ۶)', () => {
     ])
     const wrapper = await mountView()
 
-    // 4 base steps + meta = 5 applicable; segmentation + PPC done = 2.
-    expect(wrapper.find('[data-testid="campaign-card-steps"]').text()).toContain('2 / 5')
+    // Two analyses and the platforms chosen: three of the nine. The total
+    // used to shrink to the platforms selected ("2 / 5").
+    expect(wrapper.find('[data-testid="campaign-card-steps"]').text()).toContain('3 / 9')
+    expect(wrapper.find('[data-testid="campaign-card-current"]').text()).toBe('Funnel')
   })
 
-  it('falls back to the current step while platform selection has not happened', async () => {
+  it('names the step the campaign continues with while nothing is done', async () => {
     mockCampaigns([buildCampaign({ current_step: 'segmentation' })])
     const wrapper = await mountView()
 
-    expect(wrapper.find('[data-testid="campaign-card-current"]').text()).toBe('segmentation')
+    // The step's name in the panel language, not the server's key.
+    expect(wrapper.find('[data-testid="campaign-card-current"]').text()).toBe('Segmentation')
     expect(wrapper.find('[data-testid="campaign-card-platforms"]').exists()).toBe(false)
-    // All three platform flags count before selection: 0 / 7.
-    expect(wrapper.find('[data-testid="campaign-card-steps"]').text()).toContain('0 / 7')
+    expect(wrapper.find('[data-testid="campaign-card-steps"]').text()).toContain('0 / 9')
   })
 
-  it('keeps In Progress on an open campaign even when every step flag is done (QA3)', async () => {
-    // Backend no longer auto-completes: all flags done (progress reads 100%)
-    // but the campaign was never explicitly completed.
+  it('never reads 100% on an open campaign, even with every step’s work done (QA3, QA8 A39)', async () => {
+    // The campaign is not completed until the user completes it; the ninth
+    // step is that. A card reading "In Progress, 100%" contradicted itself.
     mockCampaigns([
       buildCampaign({
         status: 'in_progress',
@@ -145,15 +148,68 @@ describe('CampaignListView — truthful card status (MOM باگ۶)', () => {
         meta_ads_completed: true,
         google_ads_completed: true,
         linkedin_ads_completed: true,
+        ad_generation_completed: true,
+        visual_completed: true,
+        review_completed: true,
         context_payload: { selected_platforms: ['meta', 'google', 'linkedin'] },
       }),
     ])
     const wrapper = await mountView()
 
     expect(wrapper.find('[data-testid="campaign-card-status"]').text()).toBe('In Progress')
-    expect(wrapper.find('[data-testid="campaign-card-status"]').text()).not.toBe('Completed')
-    // Steps cell shows the work is done; the status badge stays truthful.
-    expect(wrapper.find('[data-testid="campaign-card-steps"]').text()).toContain('7 / 7')
+    expect(wrapper.find('[data-testid="campaign-card-steps"]').text()).toContain('8 / 9')
+    expect(wrapper.text()).not.toContain('100%')
+    expect(wrapper.find('[data-testid="campaign-card-current"]').text()).toBe('Review & Complete')
+  })
+
+  it('names the step a campaign stopped at, not its platforms (QA8, A39)', async () => {
+    // The client's campaign stood at the visual step and its card said
+    // "Current: Meta (Facebook…".
+    mockCampaigns([
+      buildCampaign({
+        status: 'in_progress',
+        current_step: 'meta_ads',
+        segmentation_completed: true,
+        ppc_viability_completed: true,
+        funnel_completed: true,
+        content_strategy_completed: true,
+        meta_ads_completed: true,
+        google_ads_completed: true,
+        ad_generation_completed: true,
+        context_payload: { selected_platforms: ['meta', 'google'] },
+      }),
+    ])
+    const wrapper = await mountView()
+
+    expect(wrapper.find('[data-testid="campaign-card-current"]').text()).toBe('Visual Generation')
+    expect(wrapper.find('[data-testid="campaign-card-steps"]').text()).toContain('7 / 9')
+    // The platforms are shown where they belong: as the platforms.
+    expect(wrapper.find('[data-testid="campaign-card-platforms"]').text()).toContain('Meta (Facebook & Instagram)')
+  })
+
+  it('formats the card’s figures in the panel’s language (QA8, B-24)', async () => {
+    const { setLang } = useI18n()
+    setLang('fa')
+    try {
+      mockCampaigns([
+        buildCampaign({
+          status: 'in_progress',
+          segmentation_completed: true,
+          ppc_viability_completed: true,
+          updated_at: '2026-11-22T14:19:46Z',
+        }),
+      ])
+      const wrapper = await mountView()
+
+      expect(wrapper.find('[data-testid="campaign-card-steps"]').text()).toContain('۲ / ۹')
+      expect(wrapper.find('[data-testid="campaign-card-current"]').text()).toBe('قیف')
+      expect(wrapper.text()).toContain('۲۲٪')
+      // Solar Hijri, in Persian digits — not "11/22/2026".
+      expect(wrapper.text()).toContain('۱۴۰۵')
+      expect(wrapper.text()).not.toContain('2026')
+    } finally {
+      setLang('en')
+    }
   })
 
   it('shows Completed only for a completed status (QA3)', async () => {

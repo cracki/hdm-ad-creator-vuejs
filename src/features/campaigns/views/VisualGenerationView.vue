@@ -18,6 +18,7 @@ import { operationManager } from '@/infrastructure/operations/operationManager'
 import { exportVisuals } from '@/shared/utils/exportStep'
 import { getAdCopy } from '../types'
 import type { GeneratedVisual } from '../types'
+import { campaignStepName, campaignStepBadge } from '../steps'
 
 interface AdMeta {
   uuid: string
@@ -223,8 +224,8 @@ function openLightbox(src: string, caption: string) {
           <ImageIcon class="h-5 w-5 text-primary-foreground" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ t('smart.stepOf') }} 8 / 9</div>
-          <h2 class="text-xl sm:text-2xl font-semibold tracking-tight mt-1">{{ t('visual.title') }}</h2>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ campaignStepBadge('visual_generation') }}</div>
+          <h2 class="text-xl sm:text-2xl font-semibold tracking-tight mt-1">{{ campaignStepName('visual_generation') }}</h2>
           <p class="text-sm text-muted-foreground mt-1">{{ t('visual.description') }}</p>
         </div>
       </header>

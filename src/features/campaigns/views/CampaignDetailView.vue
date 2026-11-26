@@ -10,12 +10,22 @@ import {
 } from 'lucide-vue-next'
 import Topbar from '@/layout/Topbar.vue'
 import { useI18n, languageNativeLabel } from '@/shared/utils/i18n'
+import { formatNumber, formatPercent, formatDate as formatPanelDate } from '@/shared/utils/format'
 import Breadcrumb from '@/shared/components/Breadcrumb.vue'
 import BrandContextPanel from '@/shared/components/BrandContextPanel.vue'
 import { useConfetti } from '@/shared/composables/useConfetti'
-import { useCampaign, useCampaignAds, useCampaignVisuals } from '../queries'
+import { useCampaign, useCampaignVisuals } from '../queries'
 import { exportCampaignPDF, exportCampaignPPTX, formatBudgetAllocation } from '@/shared/utils/exportCampaign'
 import { formatCampaignBudget, getFunnelBudgetSplit, getPpcReadyCounts, resolveBrandContext } from '../types'
+import {
+  CAMPAIGN_STEP_COUNT,
+  CAMPAIGN_STEPS,
+  campaignStepIndex,
+  campaignStepName,
+  campaignStepPath,
+  campaignProgress,
+  type CampaignStepKey,
+} from '../steps'
 import { useTourRegistration } from '@/shared/composables/useTourRegistration'
 import { campaignDetailTour } from '../tours'
 
@@ -23,28 +33,20 @@ useTourRegistration(campaignDetailTour)
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const confetti = useConfetti()
 
 const campaignUuid = computed(() => route.params.campaignUuid as string)
 const { data: campaign, isLoading } = useCampaign(campaignUuid)
 
-// Real visuals state (F2): persisted visuals from GET /campaigns/{uuid}/visuals/
-// replace the old inferred "all previous steps done" proxy for this step.
-const { data: visualsData, isLoading: visualsLoading } = useCampaignVisuals(campaignUuid)
+// Persisted visuals (GET /campaigns/{uuid}/visuals/), for the thumbnails
+// below. Whether a step is done is the server's word in `campaign.progress`
+// (QA8, T33); the page used to read the ads and visuals back and infer it.
+const { data: visualsData } = useCampaignVisuals(campaignUuid)
 const persistedVisuals = computed(() => visualsData.value?.results ?? [])
-const hasPersistedVisuals = computed(() => persistedVisuals.value.length > 0)
 const visualThumbnails = computed(() =>
   persistedVisuals.value.filter((v) => v.success && v.image_url).slice(0, 8),
 )
-
-// Real ads state (QA round 3): ad-generation completion additionally requires
-// at least one persisted ad record — the flags alone can claim success after a
-// clear-all or a stale write, which used to bounce the detail view past the
-// ads step ("No ads yet").
-const { data: adsData, isLoading: adsLoading } = useCampaignAds(campaignUuid)
-const persistedAds = computed(() => adsData.value?.ads ?? [])
-const hasPersistedAds = computed(() => persistedAds.value.length > 0)
 
 const stepsData = computed(() => {
   const latest = (campaign.value as any)?.latest_steps
@@ -74,81 +76,52 @@ const breadcrumbs = computed(() => [
   { label: campaign.value?.name ?? 'Campaign' },
 ])
 
-interface StepDef {
-  labelKey: string
-  icon: any
-  routeSuffix: string
-  flag: string
-  platformFlag?: string
+// QA8 (T33): the campaign's steps come from the one list in `../steps`;
+// this page only reads where the campaign stands in it. It used to keep a
+// list of its own, so a campaign read "8/9" here and "9/10" on its card.
+const STEP_ICONS: Record<CampaignStepKey, unknown> = {
+  segmentation: Brain,
+  ppc_viability: Target,
+  funnel: Layers,
+  content_strategy: Grid3x3,
+  platform_selection: MonitorSmartphone,
+  ads_strategy: Settings2,
+  ad_generation: Sparkles,
+  visual_generation: ImageIcon,
+  review: Download,
 }
 
-const STEPS: StepDef[] = [
-  { labelKey: 'smart.s1', icon: Brain, routeSuffix: 'segmentation', flag: 'segmentation_completed' },
-  { labelKey: 'smart.s3', icon: Target, routeSuffix: 'ppc-viability', flag: 'ppc_viability_completed' },
-  { labelKey: 'smart.s4', icon: Layers, routeSuffix: 'funnel', flag: 'funnel_completed' },
-  { labelKey: 'smart.s5', icon: Grid3x3, routeSuffix: 'content', flag: 'content_strategy_completed' },
-  { labelKey: 'platform.title', icon: MonitorSmartphone, routeSuffix: 'platform', flag: '_platform_selected' },
-  { labelKey: 'strategy.title', icon: Settings2, routeSuffix: 'ads-strategy', flag: '_ads_strategy_done' },
-  { labelKey: 'adgen.title', icon: Sparkles, routeSuffix: 'generate-ads', flag: '_ads_generated' },
-  { labelKey: 'visual.title', icon: ImageIcon, routeSuffix: 'visuals', flag: '_visuals_generated' },
-  { labelKey: 'review.title', icon: Download, routeSuffix: 'review', flag: '_review' },
-]
+const progressData = computed(() => campaignProgress(campaign.value))
+const progressPercent = computed(() => progressData.value.percent)
+const completedCount = computed(() => progressData.value.completed)
+const totalSteps = CAMPAIGN_STEP_COUNT
+/** The first step not done yet — the one the campaign continues with. */
+const currentStepKey = computed(() => progressData.value.current)
 
-
-function isStepDone(step: StepDef): boolean {
-  const c = campaign.value as any
-  if (step.flag === '_platform_selected') {
-    return (c?.context_payload?.selected_platforms?.length ?? 0) > 0
-  }
-  if (step.flag === '_ads_strategy_done') {
-    const platforms: string[] = c?.context_payload?.selected_platforms ?? []
-    if (platforms.length === 0) return false
-    return platforms.every((p: string) => c?.[`${p}_ads_completed`])
-  }
-  if (step.flag === '_visuals_generated') {
-    // Server truth: at least one persisted visual record (success or failure)
-    // proves the step ran — no more inferred flag.
-    return hasPersistedVisuals.value
-  }
-  if (step.flag === '_ads_generated') {
-    // Server truth: at least one persisted ad record must exist (QA round 3).
-    const idx = STEPS.indexOf(step)
-    return idx > 0 && hasPersistedAds.value
-      ? STEPS.slice(0, idx).every((s) => isStepDone(s))
-      : false
-  }
-  if (step.flag === '_review') {
-    return c?.status === 'completed'
-  }
-  if (step.flag.startsWith('_')) {
-    const idx = STEPS.indexOf(step)
-    return idx > 0 ? STEPS.slice(0, idx).every((s) => isStepDone(s)) : false
-  }
-  return c?.[step.flag] ?? false
+function isStepDone(key: CampaignStepKey): boolean {
+  return progressData.value.steps.find((step) => step.key === key)?.completed ?? false
 }
 
-function canNavigate(step: StepDef): boolean {
+function canNavigate(key: CampaignStepKey): boolean {
   if (!campaign.value) return false
-  const idx = STEPS.indexOf(step)
-  if (idx === 0) return true
-  return isStepDone(STEPS[idx - 1])
+  const index = campaignStepIndex(key)
+  return index === 1 || isStepDone(CAMPAIGN_STEPS[index - 2].key)
 }
 
-function navigateToStep(step: StepDef) {
-  if (!canNavigate(step)) return
-  router.push(`/campaigns/${campaignUuid.value}/${step.routeSuffix}`)
+function navigateToStep(key: CampaignStepKey) {
+  if (!canNavigate(key)) return
+  router.push(campaignStepPath(campaignUuid.value, key))
 }
 
-function getFirstIncompleteStep(): StepDef | undefined {
-  return STEPS.find((s) => !isStepDone(s))
+function getFirstIncompleteStep(): CampaignStepKey | undefined {
+  return currentStepKey.value ?? undefined
 }
 
 const hasAutoRedirected = ref(false)
-// Wait for the visuals AND ads read-backs: both steps' done-states are server
-// truth now, so redirecting before they resolve could bounce a finished
-// campaign back to the ads/visuals step.
-watch([campaign, () => visualsLoading.value || adsLoading.value], ([c, readbacksLoading]) => {
-  if (!c || hasAutoRedirected.value || readbacksLoading) return
+// Opening the campaign's own page continues it where it stands. The step
+// states come with the campaign, so there is nothing to wait for.
+watch(campaign, (c) => {
+  if (!c || hasAutoRedirected.value) return
   const lastSegment = route.path.split('/').pop()
   if (lastSegment === campaignUuid.value) {
     hasAutoRedirected.value = true
@@ -184,12 +157,6 @@ const ppcReadyCounts = computed(() =>
   ),
 )
 
-const completedCount = computed(() => {
-  return STEPS.filter((s) => isStepDone(s)).length
-})
-const totalSteps = STEPS.length
-const progressPercent = computed(() => Math.round((completedCount.value / totalSteps) * 100))
-
 // Platform-specific ad completion
 const platformAdsStatus = computed(() => {
   const c = campaign.value as any
@@ -211,9 +178,8 @@ function toggleSection(key: string) {
   expandedSections.value[key] = !expandedSections.value[key]
 }
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-}
+// A date in the panel's calendar and digits (QA8, T42).
+const formatDate = (iso: string) => formatPanelDate(iso, lang.value)
 
 const platformIconMap: Record<string, string> = {
   meta: 'Meta',
@@ -221,10 +187,9 @@ const platformIconMap: Record<string, string> = {
   linkedin: 'LinkedIn',
 }
 
-function getStepStatusLabel(step: StepDef, idx: number): string {
-  if (isStepDone(step)) return t('status.completed' as any)
-  if (idx === STEPS.findIndex(s => !isStepDone(s))) return t('smart.inProgress' as any)
-  return t('smart.locked' as any)
+function getStepStatusLabel(key: CampaignStepKey): string {
+  if (isStepDone(key)) return t('status.completed' as any)
+  return key === currentStepKey.value ? t('smart.inProgress' as any) : t('smart.locked' as any)
 }
 </script>
 
@@ -326,7 +291,7 @@ function getStepStatusLabel(step: StepDef, idx: number): string {
         <div class="mt-5">
           <div class="flex items-center justify-between text-sm mb-2">
             <span class="text-muted-foreground">{{ t('cd.progress' as any) }}</span>
-            <span class="font-medium text-foreground">{{ progressPercent }}%</span>
+            <span class="font-medium text-foreground">{{ formatPercent(progressPercent, lang) }}</span>
           </div>
           <div class="h-2 rounded-full bg-muted/20 overflow-hidden">
             <div
@@ -336,7 +301,7 @@ function getStepStatusLabel(step: StepDef, idx: number): string {
             />
           </div>
           <div class="flex items-center justify-between mt-1.5 text-xs text-muted-foreground">
-            <span>{{ t('cd.progressLabel' as any).replace('{done}', String(completedCount)).replace('{total}', String(totalSteps)) }}</span>
+            <span>{{ t('cd.progressLabel', { done: formatNumber(completedCount, lang), total: formatNumber(totalSteps, lang) }) }}</span>
             <span class="flex items-center gap-1">
               <Clock class="h-3 w-3" />
               {{ formatDate(campaign.updated_at) }}
@@ -414,7 +379,7 @@ function getStepStatusLabel(step: StepDef, idx: number): string {
               <Brain class="h-4 w-4" />
             </div>
             <div>
-              <div class="text-sm font-medium">{{ t('smart.s1' as any) }}</div>
+              <div class="text-sm font-medium">{{ campaignStepName('segmentation') }}</div>
               <div class="text-[10px] text-success" v-if="campaign.segmentation_completed">{{ t('status.completed' as any) }}</div>
             </div>
           </div>
@@ -443,7 +408,7 @@ function getStepStatusLabel(step: StepDef, idx: number): string {
               <Target class="h-4 w-4" />
             </div>
             <div>
-              <div class="text-sm font-medium">{{ t('smart.s3' as any) }}</div>
+              <div class="text-sm font-medium">{{ campaignStepName('ppc_viability') }}</div>
               <div class="text-[10px] text-success" v-if="campaign.ppc_viability_completed">{{ t('status.completed' as any) }}</div>
             </div>
           </div>
@@ -470,7 +435,7 @@ function getStepStatusLabel(step: StepDef, idx: number): string {
               <Layers class="h-4 w-4" />
             </div>
             <div>
-              <div class="text-sm font-medium">{{ t('smart.s4' as any) }}</div>
+              <div class="text-sm font-medium">{{ campaignStepName('funnel') }}</div>
               <div class="text-[10px] text-success" v-if="campaign.funnel_completed">{{ t('status.completed' as any) }}</div>
             </div>
           </div>
@@ -503,7 +468,7 @@ function getStepStatusLabel(step: StepDef, idx: number): string {
               <Grid3x3 class="h-4 w-4" />
             </div>
             <div>
-              <div class="text-sm font-medium">{{ t('smart.s5' as any) }}</div>
+              <div class="text-sm font-medium">{{ campaignStepName('content_strategy') }}</div>
               <div class="text-[10px] text-success" v-if="campaign.content_strategy_completed">{{ t('status.completed' as any) }}</div>
             </div>
           </div>
@@ -656,7 +621,7 @@ function getStepStatusLabel(step: StepDef, idx: number): string {
           >
             <div class="flex items-center gap-2">
               <Brain class="h-4 w-4 text-accent-magenta" />
-              <span class="text-sm font-medium">{{ t('smart.s1' as any) }}</span>
+              <span class="text-sm font-medium">{{ campaignStepName('segmentation') }}</span>
             </div>
             <component :is="expandedSections.segmentation ? ChevronUp : ChevronDown" class="h-4 w-4 text-muted-foreground" />
           </button>
@@ -694,38 +659,38 @@ function getStepStatusLabel(step: StepDef, idx: number): string {
         <h2 class="text-sm font-medium text-muted-foreground mb-2">{{ t('camp.steps' as any) }}</h2>
         <div class="space-y-1.5">
           <div
-            v-for="(step, idx) in STEPS"
-            :key="step.routeSuffix"
-            :data-tour="idx === STEPS.findIndex(s => !isStepDone(s)) ? 'campaigns.detail.continue-btn' : undefined"
+            v-for="step in CAMPAIGN_STEPS"
+            :key="step.key"
+            :data-tour="step.key === currentStepKey ? 'campaigns.detail.continue-btn' : undefined"
             :class="[
               'surface-card p-3 sm:p-4 flex items-center gap-3 transition',
-              canNavigate(step) ? 'hover:border-primary/40 cursor-pointer' : 'opacity-50 cursor-not-allowed',
+              canNavigate(step.key) ? 'hover:border-primary/40 cursor-pointer' : 'opacity-50 cursor-not-allowed',
             ]"
-            @click="navigateToStep(step)"
+            @click="navigateToStep(step.key)"
           >
             <!-- Step Number + Icon -->
             <div class="flex items-center gap-2 sm:gap-3">
               <div
                 :class="[
                   'h-9 w-9 rounded-lg grid place-items-center shrink-0 border text-xs font-bold',
-                  isStepDone(step) ? 'bg-success/15 border-success/40 text-success' :
-                  idx === STEPS.findIndex(s => !isStepDone(s)) ? 'bg-[image:var(--gradient-brand)] border-transparent text-primary-foreground' :
+                  isStepDone(step.key) ? 'bg-success/15 border-success/40 text-success' :
+                  step.key === currentStepKey ? 'bg-[image:var(--gradient-brand)] border-transparent text-primary-foreground' :
                   'border-border/60 text-muted-foreground',
                 ]"
               >
-                <Check v-if="isStepDone(step)" class="h-4 w-4" />
-                <component :is="step.icon" v-else class="h-4 w-4" />
+                <Check v-if="isStepDone(step.key)" class="h-4 w-4" />
+                <component :is="STEP_ICONS[step.key]" v-else class="h-4 w-4" />
               </div>
             </div>
 
             <!-- Label + Status -->
             <div class="flex-1 min-w-0">
-              <div class="text-sm font-medium truncate">{{ t(step.labelKey as any) }}</div>
-              <div class="text-[11px] text-muted-foreground mt-0.5">{{ getStepStatusLabel(step, idx) }}</div>
+              <div class="text-sm font-medium truncate">{{ campaignStepName(step.key) }}</div>
+              <div class="text-[11px] text-muted-foreground mt-0.5">{{ getStepStatusLabel(step.key) }}</div>
             </div>
 
             <!-- Arrow -->
-            <component :is="canNavigate(step) ? ChevronRight : Lock" class="h-4 w-4 text-muted-foreground/50 shrink-0" />
+            <component :is="canNavigate(step.key) ? ChevronRight : Lock" class="h-4 w-4 text-muted-foreground/50 shrink-0" />
           </div>
         </div>
       </div>

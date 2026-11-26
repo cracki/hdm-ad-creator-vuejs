@@ -91,7 +91,7 @@ function mockQueries(_campaign: Campaign, ads: CampaignAd[], visuals: unknown[])
 
 const DUMMY = { template: '<div />' }
 
-async function mountDetail(campaign: Campaign): Promise<{ path: string }> {
+async function mountDetail(campaign: Campaign): Promise<{ path: string; text: string }> {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -120,25 +120,73 @@ async function mountDetail(campaign: Campaign): Promise<{ path: string }> {
   await flushPromises()
   // Read the route before unmounting — vue-router resets state on app unmount.
   const path = router.currentRoute.value.path
+  const text = wrapper.text()
   wrapper.unmount()
-  return { path }
+  return { path, text }
 }
 
 describe('CampaignDetailView — opens at the real current step (QA3)', () => {
   beforeEach(() => vi.clearAllMocks())
+
+  // QA8 (T33): where the campaign stands comes with the campaign (the
+  // server's progress); the page used to read the ads and visuals back and
+  // keep a step list of its own.
+  it('ads generated per the campaign → opens at the next incomplete step', async () => {
+    const campaign = buildCampaign({ ad_generation_completed: true } as Partial<Campaign>)
+    mockQueries(campaign, [], [])
+    const { path } = await mountDetail(campaign)
+    expect(path).toBe('/campaigns/c1/visuals')
+  })
+
+  it("takes the server's progress over a stale flag", async () => {
+    // The flag says an ad was generated; the server says none is left.
+    const campaign = buildCampaign({
+      ad_generation_completed: true,
+      progress: {
+        steps: [
+          { key: 'segmentation', completed: true },
+          { key: 'ppc_viability', completed: true },
+          { key: 'funnel', completed: true },
+          { key: 'content_strategy', completed: true },
+          { key: 'platform_selection', completed: true },
+          { key: 'ads_strategy', completed: true },
+          { key: 'ad_generation', completed: false },
+          { key: 'visual_generation', completed: false },
+          { key: 'review', completed: false },
+        ],
+        completed: 6,
+        total: 9,
+        percent: 67,
+        current: 'ad_generation',
+      },
+    } as unknown as Partial<Campaign>)
+    mockQueries(campaign, [], [])
+    const { path } = await mountDetail(campaign)
+    expect(path).toBe('/campaigns/c1/generate-ads')
+  })
+
+  it('lists the nine steps by name and says where the campaign stands', async () => {
+    const campaign = buildCampaign()
+    mockQueries(campaign, [], [])
+    const { text } = await mountDetail(campaign)
+
+    expect(text).toContain('6 of 9 steps completed')
+    expect(text).toContain('67%')
+    for (const name of ['Segmentation', 'PPC Viability', 'Funnel', 'Content Strategy', 'Platform Selection', 'Ads Strategy', 'Ad Generation', 'Visual Generation', 'Review & Complete']) {
+      expect(text).toContain(name)
+    }
+    // The wizard's names for these pages have no place here any more.
+    expect(text).not.toContain('Brand Intelligence')
+    expect(text).not.toContain('Funnel Dashboard')
+    expect(text).not.toContain('Content Matrix')
+  })
+
 
   it('ad flags true but no ads → opens at the ads step', async () => {
     const campaign = buildCampaign()
     mockQueries(campaign, [], [])
     const { path } = await mountDetail(campaign)
     expect(path).toBe('/campaigns/c1/generate-ads')
-  })
-
-  it('ads exist → ads step counts done, opens at the next incomplete step', async () => {
-    const campaign = buildCampaign()
-    mockQueries(campaign, [buildAd()], [])
-    const { path } = await mountDetail(campaign)
-    expect(path).toBe('/campaigns/c1/visuals')
   })
 
   it('ads and visuals exist and status completed → no redirect', async () => {

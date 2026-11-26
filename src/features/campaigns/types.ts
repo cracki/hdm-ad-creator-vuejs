@@ -1,4 +1,6 @@
 import type { TKey } from '@/shared/utils/translations'
+import { campaignProgress } from './steps'
+import type { CampaignProgress } from './steps'
 
 export type CampaignStatus = 'draft' | 'in_progress' | 'completed' | 'archived'
 export type CampaignStepType = 'segmentation' | 'ppc_viability' | 'funnel' | 'content_strategy' | 'meta_ads' | 'google_ads' | 'linkedin_ads'
@@ -71,6 +73,12 @@ export interface Campaign {
   ad_generation_completed?: boolean
   visual_completed?: boolean
   review_completed?: boolean
+  /**
+   * Where the campaign stands in its nine steps, computed by the server
+   * (QA8, T33). Absent on payloads from before it existed; `steps.ts`
+   * then applies the same rule here.
+   */
+  progress?: CampaignProgress
   context_payload: Record<string, unknown>
   /** Reused brand-analysis data (M-H8); null until the backend computes it. */
   brand_context?: BrandContext | null
@@ -489,79 +497,35 @@ export function normalizeStrategyRuns(raw: unknown): NormalizedStrategyRun[] {
 }
 
 /**
- * Completed vs applicable step count (MOM باگ۶): the 4 base steps plus only
- * the platforms the user actually selected. If platform selection hasn't
- * happened yet, all three platform flags count so early-campaign progress is
- * unchanged (a partial-platform campaign can still reach 100%).
- *
- * QA4-img29/new5: newer serializers also expose three OPTIONAL flags
- * (ad_generation_completed / visual_completed / review_completed). As soon as
- * ANY of them is defined on the payload they count too (4 base + 3 platforms +
- * 3 extra = up to 10; 9 mid-work with 2 platforms selected); when all are
- * absent the count stays backward compatible with older payloads.
+ * Steps done and steps there are. A campaign always has the same nine steps
+ * (QA8, T33); the count used to depend on how many platforms were selected,
+ * so a campaign read "8/9" on one page and "9/10" on another. The rule
+ * lives in `./steps`; these names stay for the callers that used them.
  */
 export function getCampaignStepCounts(campaign: Campaign): { completed: number; total: number } {
-  const baseFlags = [
-    campaign.segmentation_completed,
-    campaign.ppc_viability_completed,
-    campaign.funnel_completed,
-    campaign.content_strategy_completed,
-  ]
-  // Deterministic denominator (QA5-taza5): ONLY a genuine non-empty string
-  // array of selected platforms narrows the count — a missing/empty/junk
-  // stored selection always falls back to all three platform flags, so the
-  // card, detail and review totals can never disagree per stored payload.
-  const rawSelected = (campaign.context_payload as { selected_platforms?: unknown } | undefined)
-    ?.selected_platforms
-  const selectedPlatforms = Array.isArray(rawSelected)
-    ? rawSelected.filter((p): p is string => typeof p === 'string' && !!p.trim())
-    : []
-  const platformFlags = selectedPlatforms.length
-    ? selectedPlatforms.map((p) => campaign[`${p}_ads_completed` as keyof Campaign])
-    : [
-        campaign.meta_ads_completed,
-        campaign.google_ads_completed,
-        campaign.linkedin_ads_completed,
-      ]
-  const extraFlags = [
-    campaign.ad_generation_completed,
-    campaign.visual_completed,
-    campaign.review_completed,
-  ]
-  const flags = [
-    ...baseFlags,
-    ...platformFlags,
-    ...(extraFlags.some((f) => f !== undefined) ? extraFlags : []),
-  ]
-  return { completed: flags.filter(Boolean).length, total: flags.length }
+  const { completed, total } = campaignProgress(campaign)
+  return { completed, total }
 }
 
-/** Shared progress read (QA5-taza5): campaign cards AND review use this. */
 export interface CampaignProgressData {
   completed: number
   total: number
   /** Math.round(completed / total × 100); 0 when total is 0. */
   percent: number
   /**
-   * True at 100% while the campaign is NOT yet completed (QA6-taza5c): every
-   * counted step is done and only the final "Complete" click is missing.
+   * Every step but the last is done and the campaign is still open: it only
+   * waits for the final "Complete" click. It reads at most 8 of 9 until then.
    */
   ready: boolean
 }
 
 export function getCampaignProgressData(campaign: Campaign): CampaignProgressData {
-  const { completed, total } = getCampaignStepCounts(campaign)
-  // QA6-taza5(b): status 'completed' is the source of truth — stale step flags
-  // must not keep a finished campaign at "90% · 9/10".
-  if (campaign.status === 'completed') {
-    return { completed: total, total, percent: 100, ready: false }
-  }
-  const percent = total ? Math.round((completed / total) * 100) : 0
-  return { completed, total, percent, ready: percent === 100 }
+  const { completed, total, percent, current } = campaignProgress(campaign)
+  return { completed, total, percent, ready: current === 'review' }
 }
 
 export function getCampaignProgress(campaign: Campaign): number {
-  return getCampaignProgressData(campaign).percent
+  return campaignProgress(campaign).percent
 }
 
 export function areAllPlatformAdsComplete(campaign: Campaign): boolean {

@@ -21,6 +21,7 @@ import { useNormalizeResponse } from '@/shared/composables/useNormalizeResponse'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { exportSegmentation } from '@/shared/utils/exportStep'
 import { composeLocation, resolveTargetMarket, campaignSelectedServices, type TargetMarket } from '../types'
+import { campaignStepName, campaignStepBadge } from '../steps'
 
 const route = useRoute()
 const router = useRouter()
@@ -276,7 +277,7 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
   exporting.value = true
   try {
     await exportSegmentation(format, stepData.value.response_payload as Record<string, unknown>, {
-      stepName: t('smart.s1'),
+      stepName: campaignStepName('segmentation'),
       campaignName: campaign.value?.name ?? 'Campaign',
       brandName: campaign.value?.brand?.company_name,
     })
@@ -307,8 +308,8 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
           <Brain class="h-5 w-5 text-primary-foreground" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ t('smart.stepOf') }} 1 / 9</div>
-          <h2 class="text-xl sm:text-2xl font-semibold tracking-tight mt-1">{{ t('smart.s1') }}</h2>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ campaignStepBadge('segmentation') }}</div>
+          <h2 class="text-xl sm:text-2xl font-semibold tracking-tight mt-1">{{ campaignStepName('segmentation') }}</h2>
           <p class="text-sm text-muted-foreground mt-1">{{ t('seg.description') }}</p>
         </div>
       </header>

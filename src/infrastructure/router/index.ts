@@ -142,15 +142,13 @@ const routes: RouteRecordRaw[] = [
         name: 'campaign-review',
         component: () => import('@/features/campaigns/views/CampaignReviewView.vue'),
       },
+      // The ten-step wizard that came before the campaign flow (its nine
+      // steps plus a brand page and an export page) is linked from nowhere
+      // and answers "how many steps" differently from every campaign page
+      // (QA8, A36). A stale link now lands on the campaign itself.
       {
-        path: 'campaigns/:campaignUuid/wizard',
-        name: 'campaign-wizard',
-        component: () => import('@/features/wizard/views/WizardView.vue'),
-      },
-      {
-        path: 'campaigns/:campaignUuid/wizard/:stepNumber',
-        name: 'campaign-wizard-step',
-        component: () => import('@/features/wizard/views/WizardView.vue'),
+        path: 'campaigns/:campaignUuid/wizard/:stepNumber?',
+        redirect: (to) => `/campaigns/${to.params.campaignUuid}`,
       },
 
       // Market Intelligence

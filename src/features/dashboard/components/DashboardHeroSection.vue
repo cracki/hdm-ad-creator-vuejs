@@ -5,10 +5,11 @@ import {
   TrendingDown, Minus, BarChart3,
 } from 'lucide-vue-next'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatNumber } from '@/shared/utils/format'
 import { useAuthStore } from '@/features/auth/store'
 import { useDashboardStats } from '../composables/useDashboardStats'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const auth = useAuthStore()
 const { stats } = useDashboardStats()
 
@@ -47,10 +48,13 @@ const growthTrend = computed<'up' | 'down' | 'flat'>(() => {
         </div>
         <span class="text-xs text-muted-foreground font-medium truncate">{{ t('dashboard.totalBrands' as any) }}</span>
       </div>
+      <!-- QA8 (B-3, B-24): figures in the panel's digits, and the words around
+           them phrased by the panel's language rather than glued to a "+" and
+           a "/" typed into the template ("+1 این هفته"). -->
       <div class="flex items-end gap-2">
-        <span class="text-2xl font-bold font-display">{{ stats.brands }}</span>
+        <span class="text-2xl font-bold font-display">{{ formatNumber(stats.brands, lang) }}</span>
         <span class="text-[11px] text-muted-foreground mb-1">
-          +{{ stats.brandGrowthLast7d }} {{ t('dashboard.thisWeek' as any) }}
+          {{ t('dashboard.thisWeek', { count: formatNumber(stats.brandGrowthLast7d, lang) }) }}
         </span>
       </div>
     </div>
@@ -64,9 +68,9 @@ const growthTrend = computed<'up' | 'down' | 'flat'>(() => {
         <span class="text-xs text-muted-foreground font-medium truncate">{{ t('dashboard.activeCampaigns' as any) }}</span>
       </div>
       <div class="flex items-end gap-2">
-        <span class="text-2xl font-bold font-display">{{ stats.activeCampaigns }}</span>
+        <span class="text-2xl font-bold font-display">{{ formatNumber(stats.activeCampaigns, lang) }}</span>
         <span class="text-[11px] text-muted-foreground mb-1">
-          / {{ stats.totalCampaigns }} {{ t('dashboard.total' as any) }}
+          {{ t('dashboard.total', { count: formatNumber(stats.totalCampaigns, lang) }) }}
         </span>
       </div>
     </div>
@@ -79,7 +83,7 @@ const growthTrend = computed<'up' | 'down' | 'flat'>(() => {
         </div>
         <span class="text-xs text-muted-foreground font-medium truncate">{{ t('dashboard.completedCampaigns' as any) }}</span>
       </div>
-      <span class="text-2xl font-bold font-display">{{ stats.completedCampaigns }}</span>
+      <span class="text-2xl font-bold font-display">{{ formatNumber(stats.completedCampaigns, lang) }}</span>
     </div>
 
     <!-- Intelligence -->
@@ -90,7 +94,7 @@ const growthTrend = computed<'up' | 'down' | 'flat'>(() => {
         </div>
         <span class="text-xs text-muted-foreground font-medium truncate">{{ t('dashboard.analysesCompleted' as any) }}</span>
       </div>
-      <span class="text-2xl font-bold font-display">{{ stats.totalCampaigns }}</span>
+      <span class="text-2xl font-bold font-display">{{ formatNumber(stats.totalCampaigns, lang) }}</span>
     </div>
 
     <!-- Brand Growth -->
@@ -102,7 +106,7 @@ const growthTrend = computed<'up' | 'down' | 'flat'>(() => {
         <span class="text-xs text-muted-foreground font-medium truncate">{{ t('dashboard.weeklyGrowth' as any) }}</span>
       </div>
       <div class="flex items-end gap-2">
-        <span class="text-2xl font-bold font-display">{{ stats.brandGrowthLast7d }}</span>
+        <span class="text-2xl font-bold font-display">{{ formatNumber(stats.brandGrowthLast7d, lang) }}</span>
         <component
           :is="growthTrend === 'up' ? TrendingUp : growthTrend === 'down' ? TrendingDown : Minus"
           class="h-4 w-4 mb-1"

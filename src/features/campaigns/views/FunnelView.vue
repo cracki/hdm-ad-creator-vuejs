@@ -17,6 +17,7 @@ import { funnelStageLabelKey } from '../types'
 import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { exportFunnel } from '@/shared/utils/exportStep'
+import { campaignStepName, campaignStepBadge } from '../steps'
 
 const route = useRoute()
 const router = useRouter()
@@ -139,7 +140,7 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
   exporting.value = true
   try {
     await exportFunnel(format, stepData.value.response_payload as Record<string, unknown>, {
-      stepName: t('smart.s4'),
+      stepName: campaignStepName('funnel'),
       campaignName: campaign.value?.name ?? 'Campaign',
       brandName: campaign.value?.brand?.company_name,
     })
@@ -169,8 +170,8 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
           <Layers class="h-5 w-5 text-primary-foreground" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ t('smart.stepOf') }} 3 / 9</div>
-          <h2 class="text-xl sm:text-2xl font-semibold tracking-tight mt-1">{{ t('smart.s4') }}</h2>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ campaignStepBadge('funnel') }}</div>
+          <h2 class="text-xl sm:text-2xl font-semibold tracking-tight mt-1">{{ campaignStepName('funnel') }}</h2>
           <p class="text-sm text-muted-foreground mt-1">{{ t('funnel.description') }}</p>
         </div>
       </header>

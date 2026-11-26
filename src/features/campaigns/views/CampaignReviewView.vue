@@ -22,13 +22,14 @@ import {
   getCampaignProgressData,
   normalizeStrategyRuns,
 } from '../types'
-import { campaignStepLabel } from '../stepLabels'
 import type { TKey } from '@/shared/utils/translations'
 import type { CampaignAd } from '../types'
+import { campaignStepName, campaignStepBadge, campaignStepNameFor, campaignProgress } from '../steps'
+import { formatNumber, formatPercent } from '@/shared/utils/format'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { t, lang } = useI18n()
 
 const campaignUuid = computed(() => route.params.campaignUuid as string)
 const { data: campaign, isLoading } = useCampaign(campaignUuid)
@@ -146,38 +147,19 @@ const strategyPlatformRows = computed(() => {
   }))
 })
 
-const selectedPlatforms = computed<string[]>(() => {
-  const ctx = campaign.value?.context_payload as { selected_platforms?: string[] } | undefined
-  return ctx?.selected_platforms ?? []
-})
+// QA8 (T33): the checklist is the campaign's nine steps, read where the
+// server says it stands. The page used to list its own (four analyses and
+// one line per selected platform), which is how its count came to disagree
+// with the cards' — "8/9" here, "9/10" there.
+const completionFlags = computed(() =>
+  campaignProgress(campaign.value).steps.map((step) => ({
+    key: step.key,
+    label: campaignStepName(step.key),
+    done: step.completed,
+  })),
+)
 
-const PLATFORM_LABELS: Record<string, string> = {
-  meta: 'Meta Ads',
-  google: 'Google Ads',
-  linkedin: 'LinkedIn Ads',
-}
-
-const completionFlags = computed(() => {
-  const base = [
-    { key: 'segmentation', label: t('smart.s1'), done: campaign.value?.segmentation_completed ?? false },
-    { key: 'ppc_viability', label: t('smart.s3'), done: campaign.value?.ppc_viability_completed ?? false },
-    { key: 'funnel', label: t('smart.s4'), done: campaign.value?.funnel_completed ?? false },
-    { key: 'content_strategy', label: t('smart.s5'), done: campaign.value?.content_strategy_completed ?? false },
-  ]
-  // Only list the platforms the user actually selected — a campaign that runs
-  // on Meta only should not show Google/LinkedIn as "incomplete" (MOM bug #6).
-  const platformFlags = selectedPlatforms.value.map((p) => ({
-    key: `${p}_ads`,
-    label: PLATFORM_LABELS[p] ?? `${p} Ads`,
-    done: Boolean(campaign.value && campaign.value[`${p}_ads_completed` as keyof typeof campaign.value]),
-  }))
-  return [...base, ...platformFlags]
-})
-
-// Shared progress formula (QA5-taza5): the review percent MUST equal the
-// campaign-card percent — same helper (getCampaignProgressData →
-// getCampaignStepCounts), same deterministic platform denominator. The view's
-// own completionFlags list stays for the checklist display below.
+// The same progress the cards and the detail page read.
 const progressData = computed(() =>
   campaign.value
     ? getCampaignProgressData(campaign.value)
@@ -188,32 +170,26 @@ const progress = computed(() => progressData.value.percent)
 // but the header wears a success "Ready to complete" chip so the raw
 // "100% · 9/9" reads as a state, not a bug.
 const readyToComplete = computed(() => progressData.value.ready)
-// Complete = every required step (base + the selected platforms) done AND at
-// least one platform chosen. Previously this was gated on all 7 hardcoded
-// flags, so a partial-platform campaign could never be completed.
+// The campaign can be completed once every step but this one is done and an
+// ad is approved — the two things the server checks. The button used to
+// unlock after the ads strategy alone, so completing it could only fail.
 const allDone = computed(
-  () => selectedPlatforms.value.length > 0 && completionFlags.value.every((f) => f.done),
+  () => readyToComplete.value && campaign.value?.review_completed !== false,
 )
 
 const completing = ref(false)
 const completeError = ref('')
 const completeMissing = ref<string[]>([])
 
-// QA6-taza5(a): the backend's `missing` list can also carry the newer step
-// slugs (ad_generation / visual / review) which campaignStepLabel doesn't
-// know — those used to render as raw machine-name chips under the friendly
-// detail sentence. Map them to human, localized labels instead.
+// A completion error names what is missing by the server's own step key.
 const EXTRA_MISSING_STEP_LABELS: Record<string, TKey> = {
-  ad_generation: 'adgen.title',
-  visual: 'visual.title',
-  review: 'steps.review',
   ad_limits: 'review.adLimits',
 }
 
-/** Human label for a missing-step chip: known slug → localized step name. */
+/** Human label for a missing-step chip: known key → the step's name. */
 function missingStepLabel(slug: string): string {
   const key = EXTRA_MISSING_STEP_LABELS[slug]
-  return key ? t(key) : campaignStepLabel(slug, t)
+  return key ? t(key) : campaignStepNameFor(slug)
 }
 
 async function completeCampaign() {
@@ -285,8 +261,8 @@ async function handleReviewExport(format: 'csv' | 'pdf' | 'pptx') {
           <Download class="h-5 w-5 text-primary-foreground" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ t('smart.stepOf') }} 9 / 9</div>
-          <h2 class="text-xl sm:text-2xl font-semibold tracking-tight mt-1">{{ t('review.title') }}</h2>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ campaignStepBadge('review') }}</div>
+          <h2 class="text-xl sm:text-2xl font-semibold tracking-tight mt-1">{{ campaignStepName('review') }}</h2>
           <p class="text-sm text-muted-foreground mt-1">{{ t('review.description') }}</p>
         </div>
         <StepExportButton :disabled="!campaign || reviewExporting" @export="handleReviewExport" />
@@ -302,7 +278,7 @@ async function handleReviewExport(format: 'csv' | 'pdf' | 'pptx') {
           <div class="flex items-center justify-between mb-3">
             <div class="text-sm font-semibold">{{ t('review.progress') }}</div>
             <div class="text-xs text-muted-foreground flex items-center gap-2" data-testid="campaign-progress-percent">
-              <span>{{ progress }}%<template v-if="progressData.total"> · {{ progressData.completed }}/{{ progressData.total }}</template></span>
+              <span>{{ formatPercent(progress, lang) }} · {{ formatNumber(progressData.completed, lang) }}/{{ formatNumber(progressData.total, lang) }}</span>
               <span
                 v-if="readyToComplete"
                 class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-success/15 text-success border border-success/30"

@@ -242,7 +242,17 @@ export const translations = {
   'camp.loadError': { en: 'Failed to load campaigns', ar: 'فشل تحميل الحملات', fa: 'بارگذاری کمپین‌ها شکست خورد' },
   'camp.retry': { en: 'Retry', ar: 'إعادة المحاولة', fa: 'تلاش مجدد' },
   'camp.empty': { en: 'Start with a Smart Campaign', ar: 'ابدأ بحملة ذكية', fa: 'با کمپین هوشمند شروع کن' },
-  'camp.emptyDesc': { en: 'A 10-step pipeline from brand to ready-to-ship ads.', ar: 'خط أنابيب من ١٠ خطوات من العلامة إلى إعلانات جاهزة.', fa: 'پایپ‌لاین ۱۰ مرحله‌ای از برند تا آگهی آماده انتشار.' },
+  // QA8 (A36): no step count in prose — the one step list is the only place a number lives
+  'camp.emptyDesc': { en: 'A guided pipeline from your brand to ready-to-ship ads.', ar: 'خط أنابيب موجَّهة من علامتك إلى إعلانات جاهزة.', fa: 'پایپ‌لاین راهنما از برند شما تا آگهی آماده انتشار.' },
+  'campaign.step.segmentation': { en: 'Segmentation', ar: 'تقسيم الجمهور', fa: 'بخش‌بندی مخاطب' },
+  'campaign.step.ppc_viability': { en: 'PPC Viability', ar: 'جدوى PPC', fa: 'امکان‌سنجی PPC' },
+  'campaign.step.funnel': { en: 'Funnel', ar: 'القمع', fa: 'قیف' },
+  'campaign.step.content_strategy': { en: 'Content Strategy', ar: 'استراتيجية المحتوى', fa: 'استراتژی محتوا' },
+  'campaign.step.platform_selection': { en: 'Platform Selection', ar: 'اختيار المنصات', fa: 'انتخاب پلتفرم' },
+  'campaign.step.ads_strategy': { en: 'Ads Strategy', ar: 'استراتيجية الإعلانات', fa: 'استراتژی آگهی' },
+  'campaign.step.ad_generation': { en: 'Ad Generation', ar: 'توليد الإعلانات', fa: 'تولید آگهی' },
+  'campaign.step.visual_generation': { en: 'Visual Generation', ar: 'توليد المرئيات', fa: 'تولید تصویر' },
+  'campaign.step.review': { en: 'Review & Complete', ar: 'مراجعة وإكمال', fa: 'مرور و تکمیل' },
   'camp.launch': { en: 'Launch', ar: 'ابدأ', fa: 'آغاز' },
   'camp.progress': { en: 'Progress', ar: 'التقدم', fa: 'پیشرفت' },
   'camp.steps': { en: 'Steps', ar: 'خطوات', fa: 'گام‌ها' },
@@ -444,10 +454,6 @@ export const translations = {
   'platform.role.engagement': { en: 'Engagement', ar: 'التفاعل', fa: 'تعامل' },
 
   // Backend step slugs (completion-error `missing` list, F17)
-  'steps.segmentation': { en: 'Brand Intelligence', ar: 'تحليل العلامة', fa: 'تحلیل برند' },
-  'steps.ppc_viability': { en: 'PPC Viability', ar: 'جدوى الإعلانات المدفوعة', fa: 'امکان‌سنجی PPC' },
-  'steps.funnel': { en: 'Funnel Dashboard', ar: 'لوحة القمع', fa: 'داشبورد قیف' },
-  'steps.content_strategy': { en: 'Content Matrix', ar: 'مصفوفة المحتوى', fa: 'ماتریس محتوا' },
   'steps.meta_ads': { en: 'Meta Ads', ar: 'إعلانات ميتا', fa: 'متا ادز' },
   'steps.google_ads': { en: 'Google Ads', ar: 'إعلانات جوجل', fa: 'گوگل ادز' },
   'steps.linkedin_ads': { en: 'LinkedIn Ads', ar: 'إعلانات لينكدإن', fa: 'لینکدین ادز' },
@@ -1277,7 +1283,7 @@ export const translations = {
   'tour.welcome.brandsTitle': { en: 'Brands', ar: 'العلامات', fa: 'برندها' },
   'tour.welcome.brandsDesc': { en: 'Add and manage your brands here. Each brand gets its own analysis, competitors and campaigns.', ar: 'أضف وأدر علاماتك هنا. كل علامة لها تحليلها ومنافسوها وحملاتها.', fa: 'برندهایت رو اینجا اضافه و مدیریت کن. هر برند تحلیل، رقبا و کمپین‌های خودش رو داره.' },
   'tour.welcome.campaignsTitle': { en: 'Campaigns', ar: 'الحملات', fa: 'کمپین‌ها' },
-  'tour.welcome.campaignsDesc': { en: 'Create AI-powered ad campaigns with a 10-step wizard from brand analysis to export.', ar: 'أنشئ حملات إعلانية ذكية بمعالج من 10 خطوات.', fa: 'کمپین‌های آگهی هوشمند بساز با ویزارد ۱۰ مرحله‌ای.' },
+  'tour.welcome.campaignsDesc': { en: 'Create AI-powered ad campaigns, from segmentation to approved ads.', ar: 'أنشئ حملات إعلانية ذكية، من تقسيم الجمهور إلى إعلانات معتمدة.', fa: 'کمپین‌های آگهی هوشمند بسازید؛ از بخش‌بندی مخاطب تا آگهی تأییدشده.' },
   'tour.welcome.intelTitle': { en: 'Market Intelligence', ar: 'ذكاء السوق', fa: 'هوش بازار' },
   'tour.welcome.intelDesc': { en: 'Content intelligence, AI hooks, gap analysis and ad library — all powered by AI.', ar: 'ذكاء المحتوى، خطافات ذكية، تحليل الفجوات ومكتبة الإعلانات.', fa: 'هوش محتوا، هوک‌های AI، تحلیل شکاف و کتابخانه آگهی.' },
   'tour.welcome.creditsTitle': { en: 'AI Credits', ar: 'رصيد الذكاء', fa: 'اعتبار AI' },
@@ -1289,7 +1295,7 @@ export const translations = {
   'tour.welcome.dashboardTitle': { en: 'Dashboard', ar: 'لوحة التحكم', fa: 'داشبورد' },
   'tour.welcome.dashboardDesc': { en: 'Your home base — see an overview of everything at a glance.', ar: 'قاعدتك الرئيسية — اطلع على نظرة عامة على كل شيء.', fa: 'خانه اصلی — یه نما کلی از همه‌چیز ببین.' },
   'tour.welcome.brandsMobileDesc': { en: 'Manage your brands — each one gets full AI analysis and campaigns.', ar: 'أدر علاماتك — كل واحدة تحصل على تحليل وحملات ذكية.', fa: 'برندهات رو مدیریت کن — هر کدوم تحلیل و کمپین AI اختصاصی داره.' },
-  'tour.welcome.campaignsMobileDesc': { en: 'Build complete ad campaigns with our 10-step AI wizard.', ar: 'ابنِ حملات إعلانية كاملة بمعالجنا الذكي من 10 خطوات.', fa: 'کمپین‌های آگهی کامل با ویزارد ۱۰ مرحله‌ای AI بساز.' },
+  'tour.welcome.campaignsMobileDesc': { en: 'Build complete ad campaigns with AI, step by step.', ar: 'ابنِ حملات إعلانية كاملة بالذكاء الاصطناعي، خطوة بخطوة.', fa: 'کمپین‌های آگهی کامل را با هوش مصنوعی، گام به گام، بسازید.' },
   'tour.welcome.intelMobileDesc': { en: 'AI-powered content intelligence, hooks, gaps and more.', ar: 'ذكاء محتوى بالذكاء الاصطناعي، خطافات، فجوات والمزيد.', fa: 'هوش محتوای AI، هوک‌ها، شکاف‌ها و بیشتر.' },
   'tour.welcome.adLibTitle': { en: 'Ad Library', ar: 'مكتبة الإعلانات', fa: 'کتابخانه آگهی' },
   'tour.welcome.adLibDesc': { en: 'Browse and generate AI-powered ads organized by angle and platform.', ar: 'تصفح وأنشئ إعلانات ذكية منظمة حسب الزاوية والمنصة.', fa: 'آگهی‌های AI رو مرور و تولید کن — بر اساس زاویه و پلتفرم.' },
@@ -1371,8 +1377,9 @@ export const translations = {
   'dashboard.goodMorning': { en: 'Good morning', ar: 'صباح الخير', fa: 'صبح بخیر' },
   'dashboard.goodAfternoon': { en: 'Good afternoon', ar: 'مساء الخير', fa: 'عصر بخیر' },
   'dashboard.goodEvening': { en: 'Good evening', ar: 'مساء النور', fa: 'عصر بخیر' },
-  'dashboard.thisWeek': { en: 'this week', ar: 'هذا الأسبوع', fa: 'این هفته' },
-  'dashboard.total': { en: 'total', ar: 'الإجمالي', fa: 'کل' },
+  // QA8 (B-3): the count belongs to the sentence, so each language phrases it
+  'dashboard.thisWeek': { en: '+{count} this week', ar: '+{count} هذا الأسبوع', fa: '{count} تازه در این هفته' },
+  'dashboard.total': { en: 'of {count}', ar: 'من {count}', fa: 'از {count}' },
   'dashboard.completedCampaigns': { en: 'Completed', ar: 'مكتملة', fa: 'تکمیل‌شده' },
   'dashboard.weeklyGrowth': { en: 'Weekly Growth', ar: 'النمو الأسبوعي', fa: 'رشد هفتگی' },
   'dashboard.hideSection': { en: 'Hide section', ar: 'إخفاء القسم', fa: 'مخفی کردن بخش' },
@@ -1792,7 +1799,6 @@ export const translations = {
 
   // ---------- QA6 additions ----------
   'review.readyToComplete': { en: 'Ready to complete', ar: 'جاهز للإكمال', fa: 'آماده‌ی تکمیل' },
-  'steps.review': { en: 'Ad Review', ar: 'مراجعة الإعلانات', fa: 'مرور آگهی' },
 } as const
 
 export type TKey = keyof typeof translations

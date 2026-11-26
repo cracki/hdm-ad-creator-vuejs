@@ -16,6 +16,7 @@ import { readContentPiecesCount } from '../types'
 import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { exportContentStrategy } from '@/shared/utils/exportStep'
+import { campaignStepName, campaignStepBadge } from '../steps'
 
 const route = useRoute()
 const router = useRouter()
@@ -163,7 +164,7 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
   exporting.value = true
   try {
     await exportContentStrategy(format, stepData.value.response_payload as Record<string, unknown>, {
-      stepName: t('smart.s5'),
+      stepName: campaignStepName('content_strategy'),
       campaignName: campaign.value?.name ?? 'Campaign',
       brandName: campaign.value?.brand?.company_name,
     })
@@ -193,8 +194,8 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
           <Grid3x3 class="h-5 w-5 text-primary-foreground" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ t('smart.stepOf') }} 4 / 9</div>
-          <h2 class="text-lg sm:text-2xl font-semibold tracking-tight mt-1">{{ t('smart.s5') }}</h2>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ campaignStepBadge('content_strategy') }}</div>
+          <h2 class="text-lg sm:text-2xl font-semibold tracking-tight mt-1">{{ campaignStepName('content_strategy') }}</h2>
           <p class="text-sm text-muted-foreground mt-1 line-clamp-2">{{ t('content.description') }}</p>
         </div>
       </header>

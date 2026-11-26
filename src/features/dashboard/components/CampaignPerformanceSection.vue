@@ -3,8 +3,9 @@ import { computed } from 'vue'
 import VChart from 'vue-echarts'
 import { Activity } from 'lucide-vue-next'
 import { useCampaigns } from '@/features/campaigns/queries'
-import type { Campaign } from '@/features/campaigns/types'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatNumber, formatPercent } from '@/shared/utils/format'
+import { CAMPAIGN_STEP_COUNT, CAMPAIGN_STEPS, campaignStepName, campaignProgress, type CampaignStepKey } from '@/features/campaigns/steps'
 import { useEChartsLocale } from '@/shared/plugins/echarts'
 
 const { t, lang, dir } = useI18n()
@@ -69,7 +70,7 @@ const statusDonutOption = computed(() => {
         left: 'center',
         top: '38%',
         style: {
-          text: String(list.length),
+          text: formatNumber(list.length, lang.value),
           fontSize: 24,
           fontWeight: 'bold',
           fill: '#f9fafb',
@@ -105,97 +106,37 @@ const statusDonutOption = computed(() => {
 })
 
 // --- Chart 2: Step Completion Rate ---
-const STEP_KEYS: { key: keyof Campaign; labelKey: string }[] = [
-  { key: 'segmentation_completed', labelKey: 'dashboard.campaigns.stepSegmentation' },
-  { key: 'ppc_viability_completed', labelKey: 'dashboard.campaigns.stepPPC' },
-  { key: 'funnel_completed', labelKey: 'dashboard.campaigns.stepFunnel' },
-  { key: 'content_strategy_completed', labelKey: 'dashboard.campaigns.stepContent' },
-  { key: 'meta_ads_completed', labelKey: 'dashboard.campaigns.stepMetaAds' },
-  { key: 'google_ads_completed', labelKey: 'dashboard.campaigns.stepGoogleAds' },
-  { key: 'linkedin_ads_completed', labelKey: 'dashboard.campaigns.stepLinkedInAds' },
-]
-
-const stepCompletionOption = computed(() => {
+// QA8 (A37, B-2): the nine steps of the one step list, and how many campaigns
+// have done each. The chart used to plot seven flags — one of them "LinkedIn
+// Ads", which none of the client's campaigns ran — on an axis that laid the
+// Persian labels over their percentages. Rows of the page's own direction
+// cannot overlap and need no axis.
+const stepCompletion = computed(() => {
   const list = campaignList.value
-  const total = list.length || 1
-  const rates = STEP_KEYS.map(({ key, labelKey }) => {
-    const completed = list.filter((c) => c[key]).length
+  const done = (key: CampaignStepKey) =>
+    list.filter((c) => campaignProgress(c).steps.find((step) => step.key === key)?.completed).length
+  return CAMPAIGN_STEPS.map((step) => {
+    const count = done(step.key)
     return {
-      name: t(labelKey as any),
-      rate: Math.round((completed / total) * 100),
+      key: step.key,
+      name: campaignStepName(step.key),
+      count,
+      rate: list.length ? Math.round((count / list.length) * 100) : 0,
     }
   })
-
-  return {
-    ...baseOption.value,
-    tooltip: {
-      trigger: 'axis' as const,
-      axisPointer: { type: 'shadow' as const },
-      formatter: (params: any) => {
-        const p = Array.isArray(params) ? params[0] : params
-        return `${p.name}: ${p.value}%`
-      },
-    },
-    grid: {
-      left: dir.value === 'rtl' ? '3%' : '28%',
-      right: dir.value === 'rtl' ? '28%' : '3%',
-      top: '6%',
-      bottom: '6%',
-      containLabel: false,
-    },
-    xAxis: {
-      type: 'value' as const,
-      max: 100,
-      axisLabel: { color: '#6b7280', formatter: '{value}%' },
-      splitLine: { lineStyle: { color: '#1f2937' } },
-    },
-    yAxis: {
-      type: 'category' as const,
-      data: rates.map((r) => r.name),
-      inverse: true,
-      axisLabel: { color: '#d1d5db', fontSize: 11 },
-      axisLine: { show: false },
-      axisTick: { show: false },
-    },
-    series: [
-      {
-        type: 'bar',
-        data: rates.map((r) => ({
-          value: r.rate,
-          itemStyle: {
-            color: {
-              type: 'linear' as const,
-              x: 0, y: 0, x2: 1, y2: 0,
-              colorStops: [
-                { offset: 0, color: '#7c3aed' },
-                { offset: 1, color: '#a78bfa' },
-              ],
-            },
-            borderRadius: dir.value === 'rtl' ? [4, 0, 0, 4] : [0, 4, 4, 0],
-          },
-        })),
-        barWidth: '55%',
-        label: {
-          show: true,
-          position: dir.value === 'rtl' ? 'left' : 'right',
-          color: '#9ca3af',
-          fontSize: 11,
-          formatter: '{c}%',
-        },
-      },
-    ],
-  }
 })
 
 // --- Chart 3: Top 5 Active Campaigns Progress ---
 const STEP_COLORS = [
-  '#8b5cf6', // segmentation - primary purple
-  '#6366f1', // ppc - indigo
-  '#3b82f6', // funnel - blue
-  '#06b6d4', // content - cyan
-  '#22c55e', // meta ads - green
-  '#f59e0b', // google ads - amber
-  '#ef4444', // linkedin ads - red
+  '#8b5cf6', // segmentation
+  '#6366f1', // ppc viability
+  '#3b82f6', // funnel
+  '#06b6d4', // content strategy
+  '#22c55e', // platform selection
+  '#f59e0b', // ads strategy
+  '#ef4444', // ad generation
+  '#ec4899', // visual generation
+  '#14b8a6', // review
 ]
 
 const activeCampaignsOption = computed(() => {
@@ -221,14 +162,15 @@ const activeCampaignsOption = computed(() => {
     return name.length > 20 ? name.slice(0, 18) + '...' : name
   })
 
-  const seriesData = STEP_KEYS.map((step, i) => ({
-    name: t(step.labelKey as any),
+  // One segment per step of the campaign (QA8, T33); a full bar is nine.
+  const seriesData = CAMPAIGN_STEPS.map((step, i) => ({
+    name: campaignStepName(step.key),
     type: 'bar',
     stack: 'total',
     barWidth: '50%',
     emphasis: { focus: 'series' as const },
     itemStyle: { color: STEP_COLORS[i] },
-    data: active.map((c) => (c[step.key] ? 1 : 0)),
+    data: active.map((c) => (campaignProgress(c).steps.find((s) => s.key === step.key)?.completed ? 1 : 0)),
   }))
 
   return {
@@ -249,8 +191,8 @@ const activeCampaignsOption = computed(() => {
     },
     xAxis: {
       type: 'value' as const,
-      max: 7,
-      axisLabel: { color: '#6b7280' },
+      max: CAMPAIGN_STEP_COUNT,
+      axisLabel: { color: '#6b7280', formatter: (value: number) => formatNumber(value, lang.value) },
       splitLine: { lineStyle: { color: '#1f2937' } },
     },
     yAxis: {
@@ -303,14 +245,25 @@ const activeCampaignsOption = computed(() => {
       </div>
 
       <!-- Chart 2: Step Completion Rate -->
-      <div class="surface-card rounded-xl p-4">
-        <h4 class="text-sm font-semibold text-foreground mb-3">
-          {{ t('dashboard.campaigns.stepCompletion' as any) }}
-        </h4>
-        <div style="height: 280px">
-          <VChart :option="stepCompletionOption" autoresize />
+        <div class="surface-card rounded-xl p-4 flex flex-col" data-testid="dashboard-step-completion">
+          <h4 class="text-sm font-semibold text-foreground mb-3">
+            {{ t('dashboard.campaigns.stepCompletion' as any) }}
+          </h4>
+          <ul class="flex-1 min-h-[252px] space-y-2.5">
+            <li v-for="row in stepCompletion" :key="row.key" class="text-xs" :data-testid="'step-rate-' + row.key">
+              <div class="flex items-center justify-between gap-3">
+                <span class="truncate">{{ row.name }}</span>
+                <span class="text-muted-foreground shrink-0">{{ formatPercent(row.rate, lang) }}</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-overlay-subtle overflow-hidden mt-1">
+                <div
+                  class="h-full rounded-full bg-[image:var(--gradient-brand)] transition-all duration-500"
+                  :style="{ width: row.rate + '%' }"
+                />
+              </div>
+            </li>
+          </ul>
         </div>
-      </div>
 
       <!-- Chart 3: Top 5 Active Campaigns Progress -->
       <div class="surface-card rounded-xl p-4">

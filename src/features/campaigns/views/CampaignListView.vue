@@ -10,6 +10,9 @@ import GuidedAction from '@/shared/components/guided-actions/GuidedAction.vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import { useCampaigns, useDeleteCampaign } from '../queries'
 import { getCampaignProgress, getCampaignStepCounts } from '../types'
+import { campaignProgress, campaignStepName } from '../steps'
+import { industryLabel } from '@/shared/utils/labels'
+import { formatDate, formatNumber, formatPercent } from '@/shared/utils/format'
 import type { Campaign } from '../types'
 import { useTourRegistration } from '@/shared/composables/useTourRegistration'
 import { campaignsListTour } from '../tours'
@@ -17,7 +20,7 @@ import { campaignsListTour } from '../tours'
 useTourRegistration(campaignsListTour)
 
 const router = useRouter()
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const toast = useToast()
 const searchQuery = ref('')
 const deleteTarget = ref<{ uuid: string; name: string } | null>(null)
@@ -66,15 +69,13 @@ function selectedPlatformLabels(campaign: Campaign): string[] {
 }
 
 /**
- * Truthful "Current" cell (MOM باگ۶): a completed campaign says Completed
- * instead of a misleading current_step; otherwise the selected platforms (or
- * the current step while platform selection hasn't happened yet).
+ * The "Current" cell names the step the campaign continues with. It used to
+ * show the selected platforms as soon as there were any ("Meta · Google"),
+ * whatever step the campaign stood at (QA8, A39).
  */
 function currentLabel(campaign: Campaign): string {
   if (campaign.status === 'completed') return t('status.completed')
-  const platforms = selectedPlatformLabels(campaign)
-  if (platforms.length) return platforms.join(' · ')
-  return campaign.current_step.replace(/_/g, ' ')
+  return campaignStepName(campaignProgress(campaign).current)
 }
 
 async function handleDelete(uuid: string, name: string) {
@@ -193,7 +194,7 @@ async function confirmDelete() {
           <div>
             <div class="flex items-center justify-between mb-1">
               <span class="text-[11px] text-muted-foreground">{{ t('camp.progress') }}</span>
-              <span class="text-[11px] font-medium">{{ getCampaignProgress(campaign) }}%</span>
+              <span class="text-[11px] font-medium">{{ formatPercent(getCampaignProgress(campaign), lang) }}</span>
             </div>
             <div class="h-1.5 rounded-full bg-overlay-subtle overflow-hidden">
               <div
@@ -207,7 +208,7 @@ async function confirmDelete() {
           <div class="grid grid-cols-3 gap-2 text-center">
             <div class="p-2 rounded-lg bg-overlay-subtle">
               <div class="text-sm font-bold" data-testid="campaign-card-steps">
-                {{ getCampaignStepCounts(campaign).completed }} / {{ getCampaignStepCounts(campaign).total }}
+                {{ formatNumber(getCampaignStepCounts(campaign).completed, lang) }} / {{ formatNumber(getCampaignStepCounts(campaign).total, lang) }}
               </div>
               <div class="text-[11px] text-muted-foreground">{{ t('camp.steps') }}</div>
             </div>
@@ -218,7 +219,7 @@ async function confirmDelete() {
               <div class="text-[11px] text-muted-foreground">{{ t('camp.current') }}</div>
             </div>
             <div class="p-2 rounded-lg bg-overlay-subtle">
-              <div class="text-sm font-bold truncate">{{ campaign.brand?.selected_industry?.name ?? '—' }}</div>
+              <div class="text-sm font-bold truncate">{{ industryLabel(campaign.brand?.selected_industry, lang) || '—' }}</div>
               <div class="text-[11px] text-muted-foreground">{{ t('camp.industry') }}</div>
             </div>
           </div>
@@ -236,7 +237,7 @@ async function confirmDelete() {
 
           <!-- Date -->
           <div class="text-[11px] text-muted-foreground">
-            {{ new Date(campaign.updated_at).toLocaleDateString() }}
+            {{ formatDate(campaign.updated_at, lang) }}
           </div>
         </div>
       </div>

@@ -6,7 +6,7 @@ import { useI18n } from '@/shared/utils/i18n'
 import { useCompleteCampaign } from '@/features/campaigns/queries'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { formatCampaignBudget } from '@/features/campaigns/types'
-import { campaignStepLabel } from '@/features/campaigns/stepLabels'
+import { campaignStepNameFor } from '@/features/campaigns/steps'
 import type { Campaign } from '@/features/campaigns/types'
 
 const props = defineProps<{ campaign: Campaign; campaignUuid: string }>()
@@ -145,7 +145,7 @@ async function completeCampaign() {
             class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-destructive/10 border border-destructive/30 text-destructive"
             :data-testid="`missing-chip-${slug}`"
           >
-            {{ campaignStepLabel(slug, t) }}
+            {{ campaignStepNameFor(slug) }}
           </span>
         </div>
       </div>

@@ -19,6 +19,7 @@ import {
   campaignSelectedServices,
   splitPpcServicesBySelected,
 } from './types'
+import { campaignProgress } from './steps'
 
 function buildCampaign(overrides: Partial<Campaign> = {}): Campaign {
   return {
@@ -46,73 +47,113 @@ function buildCampaign(overrides: Partial<Campaign> = {}): Campaign {
   } as Campaign
 }
 
-describe('getCampaignProgress', () => {
+/**
+ * QA8 (T33; client A36, A39): a campaign has nine steps, always the same
+ * nine. The count used to depend on how many platforms were selected (six to
+ * ten), so a campaign read "8/9" on one page and "9/10" on another, and an
+ * open campaign could read "In progress, 100%".
+ */
+describe('campaign progress — nine steps, always the same nine (QA8, T33)', () => {
+  const analysesDone = {
+    segmentation_completed: true,
+    ppc_viability_completed: true,
+    funnel_completed: true,
+    content_strategy_completed: true,
+  }
+  const twoPlatforms = {
+    ...analysesDone,
+    context_payload: { selected_platforms: ['meta', 'google'] },
+    meta_ads_completed: true,
+    google_ads_completed: true,
+  }
+
   it('returns 0 when no steps are completed', () => {
     expect(getCampaignProgress(buildCampaign())).toBe(0)
   })
 
-  it('returns 100 when every step flag is completed', () => {
-    expect(
-      getCampaignProgress(
-        buildCampaign({
-          segmentation_completed: true,
-          ppc_viability_completed: true,
-          funnel_completed: true,
-          content_strategy_completed: true,
-          meta_ads_completed: true,
-          google_ads_completed: true,
-          linkedin_ads_completed: true,
-        }),
-      ),
-    ).toBe(100)
+  it('keeps nine steps however many platforms the campaign runs on', () => {
+    const totals = [undefined, 'meta', ['meta'], ['meta', 'google'], ['meta', 'google', 'linkedin'], '', [null, 42]].map(
+      (selected) =>
+        getCampaignStepCounts(
+          buildCampaign({ context_payload: { selected_platforms: selected } as never }),
+        ).total,
+    )
+    expect(totals).toEqual([9, 9, 9, 9, 9, 9, 9])
   })
 
-  it('returns 100 for a partial-platform campaign whose selected platforms are all done', () => {
+  it('counts the four analyses, the platforms chosen, one ads strategy for all of them, the ads, the visuals and the review', () => {
+    // Four analyses, platforms, ads strategy: six of nine.
+    expect(getCampaignStepCounts(buildCampaign(twoPlatforms))).toEqual({ completed: 6, total: 9 })
     expect(
-      getCampaignProgress(
-        buildCampaign({
-          segmentation_completed: true,
-          ppc_viability_completed: true,
-          funnel_completed: true,
-          content_strategy_completed: true,
-          context_payload: { selected_platforms: ['meta'] },
-          meta_ads_completed: true,
-        }),
-      ),
-    ).toBe(100)
+      getCampaignStepCounts(buildCampaign({ ...twoPlatforms, ad_generation_completed: true, visual_completed: true })),
+    ).toEqual({ completed: 8, total: 9 })
   })
 
-  it('caps below 100 when a selected platform ad is not completed', () => {
-    const result = getCampaignProgress(
+  it('the ads strategy is one step, done only when every selected platform is done', () => {
+    expect(getCampaignProgressData(buildCampaign({ ...twoPlatforms, google_ads_completed: false }))).toEqual({
+      completed: 5,
+      total: 9,
+      percent: 56,
+      ready: false,
+    })
+    // A platform the campaign does not run on does not hold the step back.
+    expect(getCampaignProgressData(buildCampaign(twoPlatforms)).completed).toBe(6)
+  })
+
+  it('never reads 100% while the campaign is open, whatever the flags say', () => {
+    // Every step's work is done and an ad is approved; only the final
+    // "Complete" is missing. That is "ready", not 100%.
+    const data = getCampaignProgressData(
+      buildCampaign({ ...twoPlatforms, ad_generation_completed: true, visual_completed: true, review_completed: true }),
+    )
+    expect(data).toEqual({ completed: 8, total: 9, percent: 89, ready: true })
+  })
+
+  it('reads 100% for a completed campaign, even with a flag gone stale since', () => {
+    const data = getCampaignProgressData(
+      buildCampaign({ ...twoPlatforms, status: 'completed', visual_completed: false }),
+    )
+    expect(data).toEqual({ completed: 9, total: 9, percent: 100, ready: false })
+  })
+
+  it('names the step the campaign continues with', () => {
+    expect(campaignProgress(buildCampaign(analysesDone)).current).toBe('platform_selection')
+    expect(campaignProgress(buildCampaign(twoPlatforms)).current).toBe('ad_generation')
+    expect(campaignProgress(buildCampaign({ ...twoPlatforms, status: 'completed' })).current).toBeNull()
+  })
+
+  it("takes the server's word when the campaign carries its progress", () => {
+    // The flags say one thing (an ad generated), the server another: the
+    // ad was deleted after the list was loaded.
+    const steps = [
+      { key: 'segmentation', completed: true },
+      { key: 'ppc_viability', completed: true },
+      { key: 'funnel', completed: false },
+      { key: 'content_strategy', completed: false },
+      { key: 'platform_selection', completed: false },
+      { key: 'ads_strategy', completed: false },
+      { key: 'ad_generation', completed: false },
+      { key: 'visual_generation', completed: false },
+      { key: 'review', completed: false },
+    ]
+    const progress = campaignProgress(
       buildCampaign({
         segmentation_completed: true,
         ppc_viability_completed: true,
-        funnel_completed: true,
-        content_strategy_completed: true,
-        context_payload: { selected_platforms: ['meta', 'google'] },
-        meta_ads_completed: true,
-        google_ads_completed: false,
-      }),
+        ad_generation_completed: true,
+        progress: { steps, completed: 2, total: 9, percent: 22, current: 'funnel' },
+      } as never),
     )
-    // 5 of 6 required steps (4 base + meta) done
-    expect(result).toBe(83)
+    expect(progress.completed).toBe(2)
+    expect(progress.current).toBe('funnel')
   })
 
-  it('falls back to all platform flags when none are selected', () => {
-    expect(
-      getCampaignProgress(
-        buildCampaign({
-          segmentation_completed: true,
-          ppc_viability_completed: true,
-          funnel_completed: true,
-          content_strategy_completed: true,
-          meta_ads_completed: true,
-        }),
-      ),
-    ).toBe(71) // 5 of 7
+  it('falls back to its own reading when the carried progress is not usable', () => {
+    for (const progress of [null, {}, { steps: [] }, { steps: [{ key: 'funnel', completed: true }] }]) {
+      expect(campaignProgress(buildCampaign({ ...analysesDone, progress } as never)).completed).toBe(4)
+    }
   })
 })
-
 describe('areAllPlatformAdsComplete', () => {
   it('returns false when no platforms are selected', () => {
     expect(areAllPlatformAdsComplete(buildCampaign())).toBe(false)
@@ -438,175 +479,6 @@ describe('getStrategyBudgetSplit payload tolerance (QA4-img27)', () => {
     expect(
       getStrategyBudgetSplit([{ platform: 'meta', response_payload: { data: { campaign_overview: {} } } }], null),
     ).toBeNull()
-  })
-})
-
-// ── Optional review-flow flags (QA4-img29/new5) ──
-describe('getCampaignStepCounts optional flags (QA4-img29/new5)', () => {
-  it('counts the ad_generation/visual/review flags when the serializer exposes them (9 total mid-work)', () => {
-    const counts = getCampaignStepCounts(
-      buildCampaign({
-        context_payload: { selected_platforms: ['meta', 'google'] },
-        ad_generation_completed: true,
-        visual_completed: false,
-        review_completed: false,
-      }),
-    )
-    // 4 base + 2 selected platforms + 3 new flags = 9; only ad_generation done → 1
-    expect(counts).toEqual({ completed: 1, total: 9 })
-  })
-
-  it('includes all three flags as soon as any one of them is defined', () => {
-    const counts = getCampaignStepCounts(
-      buildCampaign({
-        context_payload: { selected_platforms: ['meta', 'google'] },
-        ad_generation_completed: false,
-      }),
-    )
-    expect(counts.total).toBe(9)
-  })
-
-  it('keeps the backward-compatible total when the flags are absent', () => {
-    const counts = getCampaignStepCounts(
-      buildCampaign({ context_payload: { selected_platforms: ['meta', 'google'] } }),
-    )
-    expect(counts).toEqual({ completed: 0, total: 6 })
-  })
-
-  it('still reaches 100% progress when every counted flag (including the new ones) is done', () => {
-    expect(
-      getCampaignProgress(
-        buildCampaign({
-          segmentation_completed: true,
-          ppc_viability_completed: true,
-          funnel_completed: true,
-          content_strategy_completed: true,
-          meta_ads_completed: true,
-          google_ads_completed: true,
-          linkedin_ads_completed: true,
-          ad_generation_completed: true,
-          visual_completed: true,
-          review_completed: true,
-        }),
-      ),
-    ).toBe(100)
-  })
-})
-
-// ── Shared progress formula (QA5-taza5) ──
-describe('getCampaignProgressData deterministic denominator (QA5-taza5)', () => {
-  const baseDone = {
-    segmentation_completed: true,
-    ppc_viability_completed: true,
-    funnel_completed: true,
-    content_strategy_completed: true,
-  }
-
-  it('selected_platforms=[meta,google] + ad flags done → total 9', () => {
-    const data = getCampaignProgressData(
-      buildCampaign({
-        ...baseDone,
-        context_payload: { selected_platforms: ['meta', 'google'] },
-        meta_ads_completed: true,
-        google_ads_completed: true,
-        ad_generation_completed: true,
-        visual_completed: false,
-        review_completed: false,
-      }),
-    )
-    // 4 base + 2 selected platforms + 3 optional flags = 9; 7 done → 78%.
-    expect(data).toEqual({ completed: 7, total: 9, percent: 78, ready: false })
-  })
-
-  it('selected_platforms=[meta,google,linkedin] → total 10', () => {
-    const data = getCampaignProgressData(
-      buildCampaign({
-        ...baseDone,
-        context_payload: { selected_platforms: ['meta', 'google', 'linkedin'] },
-        ad_generation_completed: false,
-      }),
-    )
-    // 4 base + 3 platforms + 3 optional flags = 10; only the base 4 done.
-    expect(data).toEqual({ completed: 4, total: 10, percent: 40, ready: false })
-  })
-
-  it('no selection key + optional outputs defined → total 10', () => {
-    const data = getCampaignProgressData(
-      buildCampaign({
-        ...baseDone,
-        meta_ads_completed: true,
-        ad_generation_completed: false,
-        visual_completed: false,
-        review_completed: false,
-      }),
-    )
-    // No selected_platforms → all 3 platform flags count: 4 + 3 + 3 = 10; 5 done.
-    expect(data).toEqual({ completed: 5, total: 10, percent: 50, ready: false })
-  })
-
-  it('a junk/empty stored selection deterministically falls back to all 3 platform flags', () => {
-    for (const selected_platforms of ['', 'meta', [], [null, 42]]) {
-      const data = getCampaignProgressData(
-        buildCampaign({
-          ...baseDone,
-          context_payload: { selected_platforms },
-          meta_ads_completed: true,
-        }),
-      )
-      // 4 base + 3 platform flags = 7 (optional flags absent); 5 done → 71%.
-      expect(data).toEqual({ completed: 5, total: 7, percent: 71, ready: false })
-    }
-  })
-})
-
-// ── Completed status + ready flag (QA6-taza5 b/c) ──
-describe('getCampaignProgressData completed status + ready flag (QA6-taza5)', () => {
-  const baseDone = {
-    segmentation_completed: true,
-    ppc_viability_completed: true,
-    funnel_completed: true,
-    content_strategy_completed: true,
-  }
-
-  it('returns 100% (completed = total) whenever status === "completed"', () => {
-    // Stale step flags (9 of 10 done) must not keep a finished campaign at 90%.
-    const data = getCampaignProgressData(
-      buildCampaign({
-        status: 'completed',
-        ...baseDone,
-        context_payload: { selected_platforms: ['meta', 'google', 'linkedin'] },
-        meta_ads_completed: true,
-        google_ads_completed: true,
-        linkedin_ads_completed: true,
-        ad_generation_completed: true,
-        visual_completed: false,
-        review_completed: false,
-      }),
-    )
-    expect(data).toEqual({ completed: 10, total: 10, percent: 100, ready: false })
-  })
-
-  it('flags ready=true at 100% while the status is not completed', () => {
-    const data = getCampaignProgressData(
-      buildCampaign({
-        status: 'in_progress',
-        ...baseDone,
-        context_payload: { selected_platforms: ['meta'] },
-        meta_ads_completed: true,
-        ad_generation_completed: true,
-        visual_completed: true,
-        review_completed: true,
-      }),
-    )
-    expect(data.percent).toBe(100)
-    expect(data.ready).toBe(true)
-  })
-
-  it('ready stays false below 100% and for a completed campaign', () => {
-    expect(getCampaignProgressData(buildCampaign()).ready).toBe(false)
-    expect(
-      getCampaignProgressData(buildCampaign({ status: 'completed', segmentation_completed: true })).ready,
-    ).toBe(false)
   })
 })
 

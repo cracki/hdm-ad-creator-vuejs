@@ -18,6 +18,7 @@ import { useNormalizeResponse } from '@/shared/composables/useNormalizeResponse'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { useQueryClient } from '@tanstack/vue-query'
 import { exportAdsStrategy } from '@/shared/utils/exportStep'
+import { campaignStepName, campaignStepBadge } from '../steps'
 
 const route = useRoute()
 const router = useRouter()
@@ -159,8 +160,8 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx', platform: string) {
           <Settings2 class="h-4 w-4 sm:h-5 sm:w-5 text-primary-foreground" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ t('smart.stepOf') }} 6 / 9</div>
-          <h2 class="text-lg sm:text-2xl font-semibold tracking-tight mt-1">{{ t('strategy.title') }}</h2>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ campaignStepBadge('ads_strategy') }}</div>
+          <h2 class="text-lg sm:text-2xl font-semibold tracking-tight mt-1">{{ campaignStepName('ads_strategy') }}</h2>
           <p class="text-xs sm:text-sm text-muted-foreground mt-1">{{ t('strategy.description') }}</p>
         </div>
       </header>

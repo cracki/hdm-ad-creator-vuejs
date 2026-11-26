@@ -73,7 +73,7 @@ describe('Step10Export — completion error missing-steps chips (F17)', () => {
 
     expect(wrapper.find('[data-testid="complete-error"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="complete-missing"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="missing-chip-funnel"]').text()).toBe('Funnel Dashboard')
+    expect(wrapper.find('[data-testid="missing-chip-funnel"]').text()).toBe('Funnel')
     expect(wrapper.find('[data-testid="missing-chip-google_ads"]').text()).toBe('Google Ads')
   })
 

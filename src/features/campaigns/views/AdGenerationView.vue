@@ -19,6 +19,7 @@ import { operationManager } from '@/infrastructure/operations/operationManager'
 import { exportAds } from '@/shared/utils/exportStep'
 import { getAdCopy, getPlatformRecommendations } from '../types'
 import type { CampaignAd, CampaignAdPlatform, FunnelStage } from '../types'
+import { campaignStepName, campaignStepBadge } from '../steps'
 
 const route = useRoute()
 const router = useRouter()
@@ -311,8 +312,8 @@ async function handleAdExport(format: 'csv' | 'pdf' | 'pptx') {
           <Sparkles class="h-5 w-5 text-primary-foreground" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ t('smart.stepOf') }} 7 / 9</div>
-          <h2 class="text-lg sm:text-2xl font-semibold tracking-tight mt-0.5">{{ t('adgen.title') }}</h2>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ campaignStepBadge('ad_generation') }}</div>
+          <h2 class="text-lg sm:text-2xl font-semibold tracking-tight mt-0.5">{{ campaignStepName('ad_generation') }}</h2>
           <p class="text-xs sm:text-sm text-muted-foreground mt-0.5">{{ t('adgen.description') }}</p>
         </div>
         <button

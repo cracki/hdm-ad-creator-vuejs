@@ -15,6 +15,7 @@ import PlatformRecommendationDetails from '../components/PlatformRecommendationD
 import PlatformRecommendationSummary from '../components/PlatformRecommendationSummary.vue'
 import { getPlatformRecommendations } from '../types'
 import type { PlatformRecommendation, PlatformRecommendationsResult } from '../types'
+import { campaignStepName, campaignStepBadge } from '../steps'
 
 const route = useRoute()
 const router = useRouter()
@@ -220,8 +221,8 @@ function goNext() {
           <MonitorSmartphone class="h-5 w-5 text-primary-foreground" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ t('smart.stepOf') }} 5 / 9</div>
-          <h2 class="text-xl sm:text-2xl font-semibold tracking-tight mt-1">{{ t('platform.title') }}</h2>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">{{ campaignStepBadge('platform_selection') }}</div>
+          <h2 class="text-xl sm:text-2xl font-semibold tracking-tight mt-1">{{ campaignStepName('platform_selection') }}</h2>
           <p class="text-sm text-muted-foreground mt-1">{{ t('platform.description') }}</p>
         </div>
       </header>

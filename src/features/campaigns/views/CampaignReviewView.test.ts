@@ -86,6 +86,16 @@ function buildCampaign(overrides: Partial<Campaign> = {}): Campaign {
   } as Campaign
 }
 
+/** A campaign at its last step: every step's work is done and an ad is approved. */
+function buildReadyCampaign(overrides: Partial<Campaign> = {}): Campaign {
+  return buildCampaign({
+    ad_generation_completed: true,
+    visual_completed: true,
+    review_completed: true,
+    ...overrides,
+  } as Partial<Campaign>)
+}
+
 let router: Router
 
 async function mountView(): Promise<VueWrapper> {
@@ -111,7 +121,7 @@ describe('CampaignReviewView — total budget + funnel split (F16)', () => {
       ],
     })
     vi.mocked(useCampaign).mockReturnValue({
-      data: ref(buildCampaign()),
+      data: ref(buildReadyCampaign()),
       isLoading: ref(false),
     } as never)
     vi.mocked(useCompleteCampaign).mockReturnValue({ mutateAsync } as never)
@@ -183,7 +193,7 @@ describe('CampaignReviewView — complete error surfacing (F17)', () => {
       ],
     })
     vi.mocked(useCampaign).mockReturnValue({
-      data: ref(buildCampaign()),
+      data: ref(buildReadyCampaign()),
       isLoading: ref(false),
     } as never)
     vi.mocked(useCompleteCampaign).mockReturnValue({ mutateAsync } as never)
@@ -199,6 +209,25 @@ describe('CampaignReviewView — complete error surfacing (F17)', () => {
     vi.mocked(useReviewAd).mockReturnValue(fakeMutation())
     vi.mocked(usePatchAd).mockReturnValue(fakeMutation())
     vi.mocked(useRefineAd).mockReturnValue(fakeMutation())
+  })
+
+  // QA8 (T33): "Complete" used to unlock after the ads strategy alone, so
+  // clicking it could only fail on the ads, the visuals and the review.
+  it('keeps "Complete" locked until every step but this one is done and an ad is approved', async () => {
+    const button = async (campaign: Campaign) => {
+      vi.mocked(useCampaign).mockReturnValue({ data: ref(campaign), isLoading: ref(false) } as never)
+      const wrapper = await mountView()
+      const disabled = wrapper.find('[data-loc="campaigns.review.complete-btn"]').attributes('disabled')
+      wrapper.unmount()
+      return disabled !== undefined
+    }
+
+    // After the ads strategy only (6 of 9).
+    expect(await button(buildCampaign())).toBe(true)
+    // Every step done, no ad approved yet.
+    expect(await button(buildReadyCampaign({ review_completed: false }))).toBe(true)
+    expect(await button(buildReadyCampaign({ visual_completed: false }))).toBe(true)
+    expect(await button(buildReadyCampaign())).toBe(false)
   })
 
   it('names what is missing in the panel language instead of the backend sentence (QA8, C63)', async () => {
@@ -261,7 +290,8 @@ describe('CampaignReviewView — complete error surfacing (F17)', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="complete-missing"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="missing-chip-segmentation"]').text()).toBe('Brand Intelligence')
+    // One name for the step everywhere (QA8, B-22); it read "Brand Intelligence" here.
+    expect(wrapper.find('[data-testid="missing-chip-segmentation"]').text()).toBe('Segmentation')
     expect(wrapper.find('[data-testid="missing-chip-meta_ads"]').text()).toBe('Meta Ads')
   })
 
@@ -302,7 +332,7 @@ describe('CampaignReviewView — generated ads with review actions (F13)', () =>
       ],
     })
     vi.mocked(useCampaign).mockReturnValue({
-      data: ref(buildCampaign()),
+      data: ref(buildReadyCampaign()),
       isLoading: ref(false),
     } as never)
     vi.mocked(useCompleteCampaign).mockReturnValue({ mutateAsync } as never)
@@ -384,7 +414,7 @@ describe('CampaignReviewView — ad visuals on review (QA photo 28)', () => {
     })
     await router.push('/campaigns/c1/review')
     vi.mocked(useCampaign).mockReturnValue({
-      data: ref(buildCampaign()),
+      data: ref(buildReadyCampaign()),
       isLoading: ref(false),
     } as never)
     vi.mocked(useCompleteCampaign).mockReturnValue({ mutateAsync } as never)
@@ -496,7 +526,7 @@ describe('CampaignReviewView — QA6-taza5 (missing labels + ready badge)', () =
       ],
     })
     vi.mocked(useCampaign).mockReturnValue({
-      data: ref(buildCampaign()),
+      data: ref(buildReadyCampaign()),
       isLoading: ref(false),
     } as never)
     vi.mocked(useCompleteCampaign).mockReturnValue({ mutateAsync } as never)
@@ -532,14 +562,14 @@ describe('CampaignReviewView — QA6-taza5 (missing labels + ready badge)', () =
     expect(wrapper.find('[data-testid="complete-missing"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="missing-chip-ad_generation"]').text()).toBe('Ad Generation')
     expect(wrapper.find('[data-testid="missing-chip-visual"]').text()).toBe('Visual Generation')
-    expect(wrapper.find('[data-testid="missing-chip-review"]').text()).toBe('Ad Review')
+    expect(wrapper.find('[data-testid="missing-chip-review"]').text()).toBe('Review & Complete')
     // No raw machine name leaks anywhere in the error banner.
     const bannerText = wrapper.find('[data-testid="complete-error"]').text()
     expect(bannerText).not.toContain('ad_generation')
     expect(bannerText).not.toContain("'review'")
   })
 
-  it('shows the Ready-to-complete badge at 100% while the campaign is not completed', async () => {
+  it('shows the Ready-to-complete badge below 100% while the campaign is not completed (QA8, A39)', async () => {
     vi.mocked(useCampaign).mockReturnValue({
       data: ref(
         buildCampaign({
@@ -555,8 +585,10 @@ describe('CampaignReviewView — QA6-taza5 (missing labels + ready badge)', () =
 
     const wrapper = await mountView()
 
-    // 4 base + meta + 3 optional = 8/8 → 100%, still in_progress → ready.
-    expect(wrapper.find('[data-testid="campaign-progress-percent"]').text()).toContain('100%')
+    // Every step's work is done; the campaign is not completed. That is 8 of
+    // 9 and "ready" — never "In progress, 100%".
+    expect(wrapper.find('[data-testid="campaign-progress-percent"]').text()).toContain('89%')
+    expect(wrapper.find('[data-testid="campaign-progress-percent"]').text()).not.toContain('100%')
     const badge = wrapper.find('[data-testid="ready-to-complete-badge"]')
     expect(badge.exists()).toBe(true)
     expect(badge.text()).toBe('Ready to complete')
@@ -695,7 +727,7 @@ describe('CampaignReviewView — unified budget split from strategies (QA3)', ()
 
   it('falls back to the funnel-step split when no strategies exist', async () => {
     vi.mocked(useCampaign).mockReturnValue({
-      data: ref(buildCampaign()),
+      data: ref(buildReadyCampaign()),
       isLoading: ref(false),
     } as never)
     vi.mocked(useAdsStrategy).mockReturnValue({
