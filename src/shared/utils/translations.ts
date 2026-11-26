@@ -431,7 +431,17 @@ export const translations = {
   'platform.recStrategy': { en: 'Channel strategy', ar: 'استراتيجية القنوات', fa: 'استراتژی کانال‌ها' },
   'platform.recBudgetFit': { en: 'Budget fit', ar: 'ملاءمة الميزانية', fa: 'تناسب بودجه' },
   'platform.recSuggestedChannels': { en: '{count} suggested channels', ar: '{count} قنوات مقترحة', fa: '{count} کانال پیشنهادی' },
+  // QA8 (B-14): the budget split replaces an English sentence built on the server
+  'platform.recBudgetShare': { en: '{share}% of the total budget', ar: '{share}٪ من الميزانية الكلية', fa: '{share}٪ از بودجهٔ کل' },
   'platform.recWarnings': { en: 'Warnings', ar: 'تحذيرات', fa: 'هشدارها' },
+  // QA8 (B-14): what a platform does in the channel mix, named by the panel
+  'platform.role.demand_generation': { en: 'Demand generation', ar: 'خلق الطلب', fa: 'ساخت تقاضا' },
+  'platform.role.demand_capture': { en: 'Demand capture', ar: 'التقاط الطلب', fa: 'گرفتن تقاضای موجود' },
+  'platform.role.lead_qualification': { en: 'Lead qualification', ar: 'تأهيل العملاء المحتملين', fa: 'صلاحیت‌سنجی سرنخ' },
+  'platform.role.retargeting': { en: 'Retargeting', ar: 'إعادة الاستهداف', fa: 'هدف‌گیری مجدد' },
+  'platform.role.brand_awareness': { en: 'Brand awareness', ar: 'الوعي بالعلامة', fa: 'آگاهی‌سازی از برند' },
+  'platform.role.conversion': { en: 'Conversion', ar: 'التحويل', fa: 'تبدیل' },
+  'platform.role.engagement': { en: 'Engagement', ar: 'التفاعل', fa: 'تعامل' },
 
   // Backend step slugs (completion-error `missing` list, F17)
   'steps.segmentation': { en: 'Brand Intelligence', ar: 'تحليل العلامة', fa: 'تحلیل برند' },

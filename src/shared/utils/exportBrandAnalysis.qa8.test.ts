@@ -29,9 +29,9 @@ const doc = vi.hoisted(() => {
 })
 
 // Any jsPDF method the export calls that the spy above does not list is a no-op.
-const tolerantDoc = new Proxy(doc, {
+const tolerantDoc = new Proxy<Record<string, unknown>>(doc as unknown as Record<string, unknown>, {
   get(target, prop) {
-    if (prop in target) return target[prop]
+    if (prop in target) return Reflect.get(target, prop)
     return vi.fn()
   },
 })
@@ -41,17 +41,18 @@ vi.mock('jspdf-autotable', () => ({ default: vi.fn() }))
 vi.mock('./download', () => ({ triggerDownload: vi.fn() }))
 vi.mock('@/shared/assets/hdm-logo-base64', () => ({ hdmLogoBase64: 'data:image/png;base64,AAAA' }))
 
+import type { AnalysisRun } from '@/features/brands/types'
 import { exportBrandAnalysisPDF } from './exportBrandAnalysis'
 import { triggerDownload } from './download'
 
-const run = {
-  quality_report: {
-    overall_score: 78,
-    component_scores: { completeness: 20, specificity: 10, language_quality: 15 },
-    recommendations: [],
-    quality_tier: 'Acceptable',
-  },
-} as never
+const qualityReport = {
+  overall_score: 78,
+  component_scores: { completeness: 20, specificity: 10, language_quality: 15 },
+  recommendations: [],
+  quality_tier: 'Acceptable',
+}
+// Only the quality report is read by the sections under test.
+const run = { quality_report: qualityReport } as unknown as AnalysisRun
 
 beforeEach(() => {
   doc.texts.length = 0
@@ -72,10 +73,10 @@ describe('brand analysis PDF — quality report (QA8)', () => {
   })
 
   it('never prints the former "Poor" wording whatever the tier says', async () => {
-    await exportBrandAnalysisPDF(
-      { ...run, quality_report: { ...run.quality_report, overall_score: 31, quality_tier: 'Poor - Needs Major Revision' } } as never,
-      'Mahak',
-    )
+    const poor = {
+      quality_report: { ...qualityReport, overall_score: 31, quality_tier: 'Poor - Needs Major Revision' },
+    } as unknown as AnalysisRun
+    await exportBrandAnalysisPDF(poor, 'Mahak')
 
     const written = doc.texts.join('\n')
     expect(written).toContain('Overall Score')

@@ -21,11 +21,21 @@ const FUNNEL_STAGE_LABEL_KEYS = {
  * a lowercase "tofu" chip) in every panel language (QA8, B-13).
  */
 export function funnelStageLabelKey(stage: string | null | undefined): TKey | null {
+  return funnelStageLabelKeys(stage)[0] ?? null
+}
+
+/**
+ * Translation keys of every funnel stage a raw value names. A platform's
+ * stage can cover two ("MOFU/BOFU"), which used to be shown as one bare
+ * acronym in every panel language (QA8, B-14).
+ */
+export function funnelStageLabelKeys(stage: string | null | undefined): TKey[] {
   const value = String(stage ?? '').toLowerCase()
-  if (value.includes('tofu') || value.includes('awareness')) return FUNNEL_STAGE_LABEL_KEYS.tofu
-  if (value.includes('mofu') || value.includes('consideration')) return FUNNEL_STAGE_LABEL_KEYS.mofu
-  if (value.includes('bofu') || value.includes('conversion')) return FUNNEL_STAGE_LABEL_KEYS.bofu
-  return null
+  const keys: TKey[] = []
+  if (value.includes('tofu') || value.includes('awareness')) keys.push(FUNNEL_STAGE_LABEL_KEYS.tofu)
+  if (value.includes('mofu') || value.includes('consideration')) keys.push(FUNNEL_STAGE_LABEL_KEYS.mofu)
+  if (value.includes('bofu') || value.includes('conversion')) keys.push(FUNNEL_STAGE_LABEL_KEYS.bofu)
+  return keys
 }
 
 export interface CampaignBrand {
@@ -284,11 +294,25 @@ export interface PlatformRecommendation {
   /** QA8 (A22): false when the brand's country cannot run ads there. */
   available?: boolean
   availability_note?: string
+  /** Share of the campaign budget in percent (0–100); recommended platforms only. */
+  budget_share?: number | null
+}
+
+/** One recommended platform's share of the campaign budget (QA8, A23). */
+export interface PlatformBudgetAllocation {
+  platform: CampaignAdPlatform
+  /** Percent of the campaign total, 0–100. */
+  budget_share: number
+  /** In `currency`; present only when the campaign states both its budget and its currency. */
+  amount?: number | null
+  currency?: string | null
 }
 
 export interface PlatformBudgetFit {
   assessment: string
   notes: string
+  /** The split as data, for the panel to word in its own language (QA8, A23). Absent on older results. */
+  allocations?: PlatformBudgetAllocation[]
   suggested_channel_count: number | null
 }
 
@@ -302,6 +326,8 @@ export interface PlatformMarketAvailability {
 
 export interface PlatformRole {
   platform: CampaignAdPlatform
+  /** Catalog roles (`PlatformRoleCode`), named by the panel in its own language (QA8, B-14). */
+  role_codes?: string[] | null
   role: string
   funnel_stage: string
 }

@@ -52,6 +52,14 @@ const recommendMutation = useRecommendPlatforms(campaignUuid)
 const fetchedRecs = ref<PlatformRecommendationsResult | null>(null)
 const persistedRecs = computed(() => getPlatformRecommendations(campaign.value))
 const activeRecs = computed(() => fetchedRecs.value ?? persistedRecs.value)
+// The campaign's budget as a number, for stating each share in money (QA8,
+// A23). The API may send it as a string.
+const campaignBudget = computed<number | null>(() => {
+  const raw = campaign.value?.total_budget
+  if (raw == null || raw === '') return null
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : null
+})
 const recByPlatform = computed<Record<string, PlatformRecommendation>>(() => {
   const map: Record<string, PlatformRecommendation> = {}
   for (const r of activeRecs.value?.recommendations ?? []) map[r.platform] = r
@@ -254,7 +262,12 @@ function goNext() {
               {{ recommending ? t('platform.recLoading') : t('platform.recButton') }}
             </button>
           </div>
-          <PlatformRecommendationSummary v-else :result="activeRecs" />
+          <PlatformRecommendationSummary
+            v-else
+            :result="activeRecs"
+            :total-budget="campaignBudget"
+            :currency="campaign?.currency ?? null"
+          />
         </div>
 
         <!-- Already saved -->
