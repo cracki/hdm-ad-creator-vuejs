@@ -689,16 +689,12 @@ function renderOverviewSection(ctx: PdfCtx, data: AnalysisRun) {
     ensureSpace(ctx, 16)
     addSubHeader(ctx, 'Quality Report')
     const overallScore = typeof qualityReport.overall_score === 'number' ? qualityReport.overall_score : null
-    const qualityTier = str(qualityReport.quality_tier)
+    // QA8 (new finding 2): the tier label ("Poor - Needs Major Revision") is
+    // deliberately not printed. It read as a verdict on the brand while the
+    // score behind it only recognised English markers; the number and the
+    // per-component breakdown stay.
     if (overallScore !== null) {
-      addScoreBar(ctx, 'Overall Score', overallScore, 100, qualityTier || undefined)
-    }
-    if (qualityTier) {
-      ctx.doc.setFontSize(8.5)
-      ctx.doc.setFont('helvetica', 'normal')
-      ctx.doc.setTextColor(100, 100, 100)
-      ctx.doc.text('Quality Tier: ' + qualityTier, MARGIN, ctx.y)
-      ctx.y += 6
+      addScoreBar(ctx, 'Overall Score', overallScore, 100)
     }
     const componentScores = obj(qualityReport.component_scores)
     if (componentScores) {
