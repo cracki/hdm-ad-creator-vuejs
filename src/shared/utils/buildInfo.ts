@@ -21,9 +21,11 @@ export function getBuildInfo(): BuildInfo {
 }
 
 /** Sidebar badge label, e.g. "2ebf850 · Oct 7". Without a build date just the commit. */
-export function getBuildLabel(): string {
+import { formatDate } from './format'
+
+export function getBuildLabel(lang?: string): string {
   const { commit, builtAt } = getBuildInfo()
   const date = builtAt ? new Date(builtAt) : null
   if (!date || Number.isNaN(date.getTime())) return commit
-  return `${commit} · ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+  return `${commit} · ${formatDate(date, lang, { month: 'short', day: 'numeric' })}`
 }

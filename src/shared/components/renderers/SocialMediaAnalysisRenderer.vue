@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from '@/shared/utils/i18n'
+
+const { t } = useI18n()
 import { exportCsv } from '@/shared/utils/csv'
 import { useConfetti } from '@/shared/composables/useConfetti'
 import {
@@ -150,9 +153,10 @@ function getTypeColor(type: string): string {
 }
 
 const DAY_ORDER = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+// The weekday short names in the panel language (QA8, T44).
 const DAY_SHORT: Record<string, string> = {
-  monday: 'Mon', tuesday: 'Tue', wednesday: 'Wed',
-  thursday: 'Thu', friday: 'Fri', saturday: 'Sat', sunday: 'Sun',
+  monday: t('shared.day.mon'), tuesday: t('shared.day.tue'), wednesday: t('shared.day.wed'),
+  thursday: t('shared.day.thu'), friday: t('shared.day.fri'), saturday: t('shared.day.sat'), sunday: t('shared.day.sun'),
 }
 
 

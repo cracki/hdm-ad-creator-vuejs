@@ -440,7 +440,7 @@ function getStepStatusLabel(key: CampaignStepKey): string {
               <span class="font-medium text-success">{{ ppcReadyCounts.ready }} {{ t('cd.of' as any) }} {{ ppcReadyCounts.analyzed }}</span>
             </div>
             <div class="flex items-center justify-between text-xs">
-              <span class="text-muted-foreground">Brand-first</span>
+              <span class="text-muted-foreground">{{ t('camp.brandFirst') }}</span>
               <span class="font-medium">{{ ppcSummary.brand_first_services }}</span>
             </div>
           </div>
@@ -730,8 +730,8 @@ function getStepStatusLabel(key: CampaignStepKey): string {
 
       <!-- Campaign Meta Footer -->
       <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground pb-6">
-        <span v-if="campaign.created_at">Created {{ formatDate(campaign.created_at) }}</span>
-        <span v-if="campaign.updated_at">Updated {{ formatDate(campaign.updated_at) }}</span>
+        <span v-if="campaign.created_at">{{ t('common.created') }} {{ formatDate(campaign.created_at) }}</span>
+        <span v-if="campaign.updated_at">{{ t('common.updated') }} {{ formatDate(campaign.updated_at) }}</span>
         <span>UUID: {{ campaign.campaign_uuid.slice(0, 8) }}...</span>
       </div>
     </template>

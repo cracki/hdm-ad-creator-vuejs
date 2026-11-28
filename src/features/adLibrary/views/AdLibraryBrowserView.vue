@@ -6,6 +6,7 @@ import Topbar from '@/layout/Topbar.vue'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import GuidedAction from '@/shared/components/guided-actions/GuidedAction.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDate } from '@/shared/utils/format'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { useCreativeAngles, useFunnelStages, usePlatformConfigs, useAdLibraryRuns } from '../queries'
 import { useTourRegistration } from '@/shared/composables/useTourRegistration'
@@ -14,7 +15,7 @@ import { adLibraryBrowserTour } from '../tours'
 useTourRegistration(adLibraryBrowserTour)
 import type { FunnelStage, PlatformConfig } from '../types'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const router = useRouter()
 
 const { setActions } = usePageActions()
@@ -176,7 +177,7 @@ const isLoading = computed(() => anglesLoading.value || stagesLoading.value || p
                   <span class="text-muted-foreground">· {{ run.run_type }}</span>
                 </div>
                 <div class="text-[11px] text-muted-foreground mt-0.5">
-                  {{ run.created_at ? new Date(run.created_at).toLocaleDateString() : '' }}
+                  {{ run.created_at ? formatDate(run.created_at, lang) : '' }}
                   <span v-if="run.ads_count"> · {{ run.ads_count }} {{ t('adlib.ads') }}</span>
                 </div>
               </div>

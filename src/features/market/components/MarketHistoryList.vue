@@ -2,6 +2,7 @@
 import { ChevronRight, History } from 'lucide-vue-next'
 import SkeletonLoader from '@/shared/components/SkeletonLoader.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDate } from '@/shared/utils/format'
 import type { ContentIntelligenceRun } from '../types'
 
 const props = withDefaults(defineProps<{
@@ -16,11 +17,11 @@ defineEmits<{
   select: [run: ContentIntelligenceRun]
 }>()
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 
-function formatDate(dateStr: string | undefined): string {
+function formatRunDate(dateStr: string | undefined): string {
   if (!dateStr) return ''
-  return new Date(dateStr).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return formatDate(dateStr, lang.value, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 function statusBadgeClass(status: string): string {
@@ -79,7 +80,7 @@ function runSummary(run: ContentIntelligenceRun): string {
             <span v-if="run.location" class="text-muted-foreground">· {{ run.location }}</span>
           </div>
           <div class="text-[11px] text-muted-foreground mt-0.5">
-            {{ formatDate(run.created_at) }}
+            {{ formatRunDate(run.created_at) }}
             <span v-if="runSummary(run)"> · {{ runSummary(run) }}</span>
           </div>
         </div>

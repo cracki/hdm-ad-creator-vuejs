@@ -67,7 +67,7 @@ const hasData = computed(() => props.data.personas.length > 0 && props.data.funn
     </div>
 
     <div v-if="!hasData" class="surface-card p-8 text-center text-sm text-muted-foreground">
-      No persona data available. Run segmentation first.
+      {{ t('persona.none') }}
     </div>
 
     <!-- Persona × Funnel Matrix -->
@@ -104,7 +104,7 @@ const hasData = computed(() => props.data.personas.length > 0 && props.data.funn
               <div
                 :class="['rounded-lg border p-2 text-center transition cursor-default', heatClasses[getHeatLevel(persona, stage, 'meta')]]"
               >
-                <div class="text-[11px] text-muted-foreground mb-1">Content ideas</div>
+                <div class="text-[11px] text-muted-foreground mb-1">{{ t('persona.contentIdeas') }}</div>
                 <div class="flex justify-center gap-1">
                   <span
                     v-for="platform in data.platforms"
@@ -139,7 +139,7 @@ const hasData = computed(() => props.data.personas.length > 0 && props.data.funn
             <span :class="['text-[11px] px-2 py-1 rounded-full border shrink-0', STAGE_COLORS[stage] ?? 'border-border/60 text-muted-foreground']">
               {{ stage }}
             </span>
-            <span class="text-[11px] text-muted-foreground">Content ideas</span>
+            <span class="text-[11px] text-muted-foreground">{{ t('persona.contentIdeas') }}</span>
             <div class="flex gap-1 ms-auto">
               <span
                 v-for="platform in data.platforms"
@@ -155,7 +155,7 @@ const hasData = computed(() => props.data.personas.length > 0 && props.data.funn
       <!-- Legend -->
       <div class="flex flex-wrap items-center gap-4 mt-4 pt-3 border-t border-border/40">
         <div class="flex items-center gap-2">
-          <span class="text-[11px] text-muted-foreground">Stages:</span>
+          <span class="text-[11px] text-muted-foreground">{{ t('persona.stages') }}:</span>
           <span v-for="stage in data.funnelStages" :key="stage" :class="['text-[11px] px-1.5 py-0.5 rounded-full border', STAGE_COLORS[stage] ?? '']">
             {{ stage }}
           </span>
@@ -171,7 +171,7 @@ const hasData = computed(() => props.data.personas.length > 0 && props.data.funn
           </span>
         </div>
         <div class="flex items-center gap-2">
-          <span class="text-[11px] text-muted-foreground">Heat:</span>
+          <span class="text-[11px] text-muted-foreground">{{ t('persona.heat') }}:</span>
           <span v-for="i in 4" :key="i" :class="['inline-block h-3 w-6 rounded border', heatClasses[i - 1]]" />
         </div>
       </div>

@@ -8,6 +8,7 @@ import {
 import Topbar from '@/layout/Topbar.vue'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDateTime } from '@/shared/utils/format'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { useToast } from '@/shared/composables/useToast'
 import { exportCsv } from '@/shared/utils/csv'
@@ -18,7 +19,7 @@ import type { AdLibraryAd } from '../types'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const toast = useToast()
 
 const runUuid = computed(() => route.params.runUuid as string)
@@ -255,12 +256,12 @@ function getAdField(ad: AdLibraryAd, field: string): string {
                 <Clock class="h-3 w-3 text-muted-foreground" />
                 <span class="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">{{ t('adlib.startedAt') }}</span>
               </div>
-              <span class="text-xs">{{ new Date(run.started_at ?? run.created_at).toLocaleString() }}</span>
+              <span class="text-xs">{{ formatDateTime(run.started_at ?? run.created_at, lang) }}</span>
             </div>
 
             <div v-if="run.completed_at" class="p-2.5 rounded-lg bg-overlay-subtle border border-border/30">
               <span class="text-[10px] font-medium text-muted-foreground uppercase tracking-wider block mb-1">{{ t('adlib.completedAt') }}</span>
-              <span class="text-xs">{{ new Date(run.completed_at).toLocaleString() }}</span>
+              <span class="text-xs">{{ formatDateTime(run.completed_at, lang) }}</span>
             </div>
 
             <div v-if="duration" class="p-2.5 rounded-lg bg-overlay-subtle border border-border/30">

@@ -4,6 +4,7 @@ import { Grid3X3, Loader2, AlertCircle, RefreshCw, MapPin, ShoppingBag, Users, D
 import Topbar from '@/layout/Topbar.vue'
 import ContentMatrixRenderer from '@/shared/components/renderers/ContentMatrixRenderer.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDate } from '@/shared/utils/format'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import { useConfetti } from '@/shared/composables/useConfetti'
 import MarketHistoryList from '../components/MarketHistoryList.vue'
@@ -12,7 +13,7 @@ import { useGetContentMatrix, useContentMatrixHistory } from '../queries'
 import { exportContentMatrixPDF, exportContentMatrixPPTX, exportContentMatrixXLSX } from '@/shared/utils/exportMarket'
 import type { ContentMatrixResponse, ContentIntelligenceRun } from '../types'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const matrixMutation = useGetContentMatrix()
 const confetti = useConfetti()
 
@@ -153,7 +154,7 @@ function backToForm() {
       <div v-if="matrixResult && !loading">
         <div class="flex items-center justify-between mb-4">
           <div class="text-xs text-muted-foreground">
-            <span v-if="selectedHistoryUuid">{{ t('market.history.runFrom', { date: new Date(selectedHistoryDate ?? '').toLocaleDateString() }) }}</span>
+            <span v-if="selectedHistoryUuid">{{ t('market.history.runFrom', { date: formatDate(selectedHistoryDate, lang) }) }}</span>
             <span v-else>{{ t('market.analysisComplete') }}</span>
           </div>
           <div class="flex items-center gap-2">

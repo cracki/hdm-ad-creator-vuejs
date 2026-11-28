@@ -11,6 +11,7 @@ import { useAuthStore } from '@/features/auth/store'
 import { useMobileDrawer } from '@/shared/composables/useMobileDrawer'
 import { getCreditsSummary } from '@/shared/api/credits'
 import { getBuildLabel } from '@/shared/utils/buildInfo'
+import { formatNumber } from '@/shared/utils/format'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, watch, onUnmounted, ref } from 'vue'
 import type { TKey } from '@/shared/utils/translations'
@@ -22,7 +23,8 @@ const { t, lang, dir } = useI18n()
 const { isOpen, close } = useMobileDrawer()
 
 // QA4-E0: small build badge at the bottom of the sidebar (e.g. "2ebf850 · Oct 7").
-const buildLabel = getBuildLabel()
+// The panel's digits and calendar (QA8, T42).
+const buildLabel = computed(() => getBuildLabel(lang.value))
 
 // QA4-img5: real AI-credits usage from /credits/summary/. Falls back to the
 // static display while loading or when the fetch fails.
@@ -38,19 +40,15 @@ const creditsQuery = useQuery({
   retry: 1,
 })
 
-function formatNumber(value: number): string {
-  if (!Number.isFinite(value)) return '0'
-  return new Intl.NumberFormat(lang.value || 'en').format(value)
-}
 
 const creditsDisplay = computed<string>(() => {
   const summary = creditsQuery.data.value
   if (!summary) return t('sidebar.creditsUsed')
-  const used = formatNumber(Number(summary.used_month ?? 0))
+  const used = formatNumber(Number(summary.used_month ?? 0), lang.value)
   if (summary.quota_month == null) {
     return t('sidebar.creditsUsedNoQuota', { used })
   }
-  return t('sidebar.creditsUsage', { used, quota: formatNumber(Number(summary.quota_month)) })
+  return t('sidebar.creditsUsage', { used, quota: formatNumber(Number(summary.quota_month), lang.value) })
 })
 
 const creditsBarWidth = computed<string>(() => {

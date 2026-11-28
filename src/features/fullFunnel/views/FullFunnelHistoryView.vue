@@ -4,11 +4,12 @@ import { useRouter } from 'vue-router'
 import { Clock, Eye, ChevronLeft, Filter, Layers, Megaphone } from 'lucide-vue-next'
 import Topbar from '@/layout/Topbar.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDate, formatMoney } from '@/shared/utils/format'
 import { useFullFunnelHistory } from '../queries'
 import { useBrands } from '@/features/brands/queries'
 
 const router = useRouter()
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const { data: history, isLoading } = useFullFunnelHistory()
 const { data: brands } = useBrands()
 
@@ -94,7 +95,7 @@ const filteredHistory = computed(() => {
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span>{{ item.brand_name }}</span>
                 <span v-if="item.total_budget" class="flex items-center gap-1">
-                  {{ item.currency }} {{ item.total_budget.toLocaleString() }}
+                  {{ formatMoney(item.total_budget, item.currency, lang) }}
                 </span>
                 <span v-if="item.duration_days" class="flex items-center gap-1">
                   {{ item.duration_days }} {{ t('fullFunnelHistory.days') }}
@@ -122,7 +123,7 @@ const filteredHistory = computed(() => {
             <div class="flex items-center gap-3 text-xs text-muted-foreground shrink-0 self-start sm:self-center">
               <div class="flex items-center gap-1.5">
                 <Clock class="h-3.5 w-3.5" />
-                <span>{{ new Date(item.created_at).toLocaleDateString() }}</span>
+                <span>{{ formatDate(item.created_at, lang) }}</span>
               </div>
               <Eye class="h-4 w-4" />
             </div>

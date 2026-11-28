@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useI18n } from '@/shared/utils/i18n'
+
+const { t } = useI18n()
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight } from 'lucide-vue-next'
@@ -135,7 +138,7 @@ const completedSteps = computed(() => {
         class="inline-flex items-center gap-1.5 h-9 px-5 rounded-lg bg-[image:var(--gradient-brand)] text-primary-foreground text-xs font-medium shadow-[var(--shadow-glow)] hover:opacity-95 transition"
         @click="router.push(blockedActionTo!)"
       >
-        <slot name="blocked-label">Go to next step</slot>
+        <slot name="blocked-label">{{ t('common.nextStep') }}</slot>
         <ArrowRight class="h-3.5 w-3.5" />
       </button>
     </div>

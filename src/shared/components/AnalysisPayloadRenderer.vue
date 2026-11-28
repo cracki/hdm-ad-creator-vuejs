@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { sanitizeHtml } from '@/shared/utils/sanitize'
+import { useI18n } from '@/shared/utils/i18n'
+
+const { t } = useI18n()
 import { Check, X } from 'lucide-vue-next'
 import {
   FileText, BarChart3,
@@ -261,7 +264,7 @@ function priorityColor(p: string): string {
         <!-- TAGS -->
         <div v-else-if="group.item.type === 'tags'" class="mb-1">
           <div class="text-[11px] text-muted-foreground font-medium mb-1.5">{{ group.item.label }}</div>
-          <div v-if="(group.item.value as string[])?.length === 0" class="text-[11px] text-muted-foreground/40">None</div>
+          <div v-if="(group.item.value as string[])?.length === 0" class="text-[11px] text-muted-foreground/40">{{ t('common.none') }}</div>
           <div v-else class="flex flex-wrap gap-1.5">
             <span
               v-for="(tag, i) in (group.item.value as string[])"

@@ -9,6 +9,7 @@ import {
 } from '@/shared/utils/labels'
 import { funnelStageLabelKeys } from '../types'
 import { textDirection } from '@/shared/utils/textDirection'
+import { formatNumber } from '@/shared/utils/format'
 import type { PlatformRecommendationsResult, PlatformRole } from '../types'
 
 const props = defineProps<{
@@ -63,11 +64,6 @@ function warningNamesItsPlatform(warning: { platform?: string | null; message?: 
   return (PLATFORM_OTHER_NAMES[slug] ?? []).some((name) => message.includes(name))
 }
 
-const NUMBER_LOCALES: Record<string, string> = { en: 'en-US', fa: 'fa-IR', ar: 'ar' }
-
-function panelNumber(maximumFractionDigits = 0): Intl.NumberFormat {
-  return new Intl.NumberFormat(NUMBER_LOCALES[lang.value] ?? 'en-US', { maximumFractionDigits })
-}
 
 // QA8 (A23): the budget split is rendered from the data, in the panel
 // language. It used to be an English sentence built on the server ("Google:
@@ -91,8 +87,8 @@ const budgetAllocations = computed(() => {
     items.push({
       platform: rec.platform,
       label: platformWarningLabel(rec.platform),
-      share: panelNumber().format(share),
-      amount: amount == null ? null : panelNumber(amount % 1 ? 2 : 0).format(amount),
+      share: formatNumber(share, lang.value),
+      amount: amount == null ? null : formatNumber(amount, lang.value, { maximumFractionDigits: amount % 1 ? 2 : 0 }),
       currency,
     })
   }
@@ -114,7 +110,7 @@ const guidance = computed(() => {
 // QA8 (B-24): the count in the panel's own digits ("۲ کانال", not "2 کانال").
 const suggestedChannelCount = computed(() => {
   const count = props.result.budget_fit?.suggested_channel_count
-  return typeof count === 'number' ? panelNumber().format(count) : null
+  return typeof count === 'number' ? formatNumber(count, lang.value) : null
 })
 
 // QA8 (B-14): a platform's line reads in the panel language. Its stages

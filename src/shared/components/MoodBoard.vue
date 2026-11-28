@@ -93,7 +93,7 @@ function submitColor() {
     <div v-if="showColorInput" class="flex items-center gap-2 p-3 surface-card max-w-xs">
       <input v-model="newColor" type="color" class="h-9 w-12 rounded cursor-pointer bg-transparent" />
       <span class="text-xs text-muted-foreground font-mono">{{ newColor }}</span>
-      <button data-loc="mood-board.color-submit-btn" class="ms-auto h-7 px-2.5 rounded-md bg-[image:var(--gradient-brand)] text-primary-foreground text-xs" @click="submitColor">Add</button>
+      <button data-loc="mood-board.color-submit-btn" class="ms-auto h-7 px-2.5 rounded-md bg-[image:var(--gradient-brand)] text-primary-foreground text-xs" @click="submitColor">{{ t('common.add') }}</button>
     </div>
 
     <div v-if="showNoteInput" class="flex items-center gap-2 p-3 surface-card max-w-sm">
@@ -101,10 +101,10 @@ function submitColor() {
         v-model="newNote"
         data-loc="mood-board.note-input"
         class="flex-1 h-9 px-3 rounded-lg bg-overlay-subtle border border-border/70 text-sm outline-none"
-        placeholder="Type a note…"
+        :placeholder="t('moodboard.notePlaceholder')"
         @keyup.enter="submitNote"
       />
-      <button data-loc="mood-board.note-submit-btn" class="h-7 px-2.5 rounded-md bg-[image:var(--gradient-brand)] text-primary-foreground text-xs" @click="submitNote">Add</button>
+      <button data-loc="mood-board.note-submit-btn" class="h-7 px-2.5 rounded-md bg-[image:var(--gradient-brand)] text-primary-foreground text-xs" @click="submitNote">{{ t('common.add') }}</button>
     </div>
 
     <!-- Board -->

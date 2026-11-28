@@ -539,7 +539,7 @@ const hasData = computed(() => Object.keys(props.data).length > 0)
                     {{ diff.implementation }}
                   </div>
                   <div v-if="diff.competitor_weakness" class="text-[11px] text-muted-foreground/60">
-                    <span class="text-[10px] text-destructive/80 font-medium">Competitor Weakness:</span> {{ diff.competitor_weakness }}
+                    <span class="text-[10px] text-destructive/80 font-medium">{{ t('cd.competitorWeakness') }}:</span> {{ diff.competitor_weakness }}
                   </div>
                 </div>
               </div>

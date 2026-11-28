@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Topbar from '@/layout/Topbar.vue'
 import { useBrand, useDeleteBrand, useAnalysisRuns, useBrandServices } from '@/features/brands/queries'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDate, formatDateTime } from '@/shared/utils/format'
 import { useToast } from '@/shared/composables/useToast'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import Breadcrumb from '@/shared/components/Breadcrumb.vue'
@@ -17,7 +18,7 @@ useTourRegistration(brandDetailTour)
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const toast = useToast()
 
 const brandUuid = computed(() => route.params.brandUuid as string)
@@ -68,8 +69,8 @@ async function confirmDelete() {
 }
 
 setActions([
-  { label: 'Edit', icon: Pencil, to: `/brands/${brandUuid.value}/edit` },
-  { label: 'Delete', icon: Trash2, handler: handleDelete, variant: 'destructive' },
+  { label: t('common.edit'), icon: Pencil, to: `/brands/${brandUuid.value}/edit` },
+  { label: t('common.delete'), icon: Trash2, handler: handleDelete, variant: 'destructive' },
 ])
 </script>
 
@@ -85,14 +86,14 @@ setActions([
         data-loc="brands.detail.edit-btn"
         class="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-border/60 text-xs font-medium hover:bg-overlay-subtle transition"
       >
-        <Pencil class="h-3.5 w-3.5" /> Edit
+        <Pencil class="h-3.5 w-3.5" /> {{ t('common.edit') }}
       </RouterLink>
       <button
         @click="handleDelete"
         data-loc="brands.detail.delete-btn"
         class="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-destructive/40 text-destructive text-xs font-medium hover:bg-destructive/10 transition"
       >
-        <Trash2 class="h-3.5 w-3.5" /> Delete
+        <Trash2 class="h-3.5 w-3.5" /> {{ t('common.delete') }}
       </button>
     </template>
   </Topbar>
@@ -149,12 +150,12 @@ setActions([
               </div>
             </div>
             <div>
-              <div class="text-xs text-muted-foreground mb-1">Created</div>
-              <div class="text-sm">{{ new Date(brand.created_at).toLocaleDateString() }}</div>
+              <div class="text-xs text-muted-foreground mb-1">{{ t('common.created') }}</div>
+              <div class="text-sm">{{ formatDate(brand.created_at, lang) }}</div>
             </div>
             <div>
-              <div class="text-xs text-muted-foreground mb-1">Updated</div>
-              <div class="text-sm">{{ new Date(brand.updated_at).toLocaleDateString() }}</div>
+              <div class="text-xs text-muted-foreground mb-1">{{ t('common.updated') }}</div>
+              <div class="text-sm">{{ formatDate(brand.updated_at, lang) }}</div>
             </div>
           </div>
         </div>
@@ -192,7 +193,7 @@ setActions([
             </div>
             <div class="flex-1 min-w-0">
               <div class="font-medium text-sm">{{ runStatusBadge(latestRun).label }}</div>
-              <div class="text-xs text-muted-foreground">{{ new Date(latestRun.created_at).toLocaleString() }}</div>
+              <div class="text-xs text-muted-foreground">{{ formatDateTime(latestRun.created_at, lang) }}</div>
             </div>
             <ChevronLeft class="h-4 w-4 text-muted-foreground rotate-180" />
           </div>
@@ -259,7 +260,7 @@ setActions([
   <ConfirmDialog
     :open="showDeleteDialog"
     :title="t('common.delete')"
-    :description="`Delete '${brand?.company_name}'?`"
+    :description="t('brands.confirmDelete')"
     :confirm-label="t('common.delete')"
     :destructive="true"
     @confirm="confirmDelete"

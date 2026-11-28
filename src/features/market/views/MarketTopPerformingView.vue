@@ -4,6 +4,7 @@ import { TrendingUp, Loader2, AlertCircle, RefreshCw, MapPin, ShoppingBag, Downl
 import Topbar from '@/layout/Topbar.vue'
 import TopPerformingContentRenderer from '@/shared/components/renderers/TopPerformingContentRenderer.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDate } from '@/shared/utils/format'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import { useConfetti } from '@/shared/composables/useConfetti'
 import MarketHistoryList from '../components/MarketHistoryList.vue'
@@ -12,7 +13,7 @@ import { useGetTopPerformingContent, useTopPerformingHistory } from '../queries'
 import { exportTopPerformingPDF, exportTopPerformingPPTX, exportTopPerformingXLSX } from '@/shared/utils/exportMarket'
 import type { TopPerformingContentResponse, ContentIntelligenceRun } from '../types'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const topContentMutation = useGetTopPerformingContent()
 const confetti = useConfetti()
 
@@ -144,7 +145,7 @@ function backToForm() {
       <div v-if="topResult && !loading">
         <div class="flex items-center justify-between mb-4">
           <div class="text-xs text-muted-foreground">
-            <span v-if="selectedHistoryUuid">{{ t('market.history.runFrom', { date: new Date(selectedHistoryDate ?? '').toLocaleDateString() }) }}</span>
+            <span v-if="selectedHistoryUuid">{{ t('market.history.runFrom', { date: formatDate(selectedHistoryDate, lang) }) }}</span>
             <span v-else>{{ t('market.analysisComplete') }}</span>
           </div>
           <div class="flex items-center gap-2">

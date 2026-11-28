@@ -14,6 +14,7 @@ import { useJobTracker } from '@/shared/composables/useJobTracker'
 import { brandsApi } from '@/features/brands/api'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDateTime } from '@/shared/utils/format'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { TERMINAL_STATUSES, parseAnalysisRun } from '@/features/brands/schemas'
 import PersonalityCards from '../components/PersonalityCards.vue'
@@ -48,7 +49,7 @@ import { exportBrandAnalysisPDF } from '@/shared/utils/exportBrandAnalysis'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const queryClient = useQueryClient()
 
 const brandUuid = computed(() => route.params.brandUuid as string)
@@ -409,7 +410,7 @@ setActions([
             <div class="text-xs text-muted-foreground flex items-center gap-1">
               <Clock class="h-3 w-3" />
               <template v-if="isRunning">{{ currentStageDetail || currentStage }}</template>
-              <template v-else>{{ new Date(runData.finished_at ?? runData.updated_at).toLocaleString() }}</template>
+              <template v-else>{{ formatDateTime(runData.finished_at ?? runData.updated_at, lang) }}</template>
             </div>
           </div>
         </div>

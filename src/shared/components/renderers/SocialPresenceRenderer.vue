@@ -136,7 +136,7 @@ function getObjectTitle(obj: Record<string, unknown>): string | null {
         :key="p"
         class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-overlay-medium border border-border/20 text-muted-foreground/50"
       >
-        {{ p }} (missing)
+        {{ p }} ({{ t('shared.missing') }})
       </span>
     </div>
 

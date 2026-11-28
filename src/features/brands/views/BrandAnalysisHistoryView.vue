@@ -4,12 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 import Topbar from '@/layout/Topbar.vue'
 import { useBrand, useAnalysisRuns } from '@/features/brands/queries'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatNumber } from '@/shared/utils/format'
+import { formatDateTime } from '@/shared/utils/format'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { Clock, CheckCircle2, XCircle, Loader2, Eye, ChevronLeft } from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { t, lang } = useI18n()
 
 const brandUuid = computed(() => route.params.brandUuid as string)
 const { data: brand } = useBrand(brandUuid)
@@ -68,12 +70,12 @@ function statusIcon(status: string) {
             {{ t(`analysis.status.${run.status}`) }}
           </div>
           <div class="text-xs text-muted-foreground">
-            {{ new Date(run.created_at).toLocaleString() }}
+            {{ formatDateTime(run.created_at, lang) }}
           </div>
         </div>
 
         <div class="flex items-center gap-3 text-xs text-muted-foreground shrink-0">
-          <span v-if="run.finished_at">{{ t('analysis.duration') }}: {{ Math.round((new Date(run.finished_at).getTime() - new Date(run.started_at ?? run.created_at).getTime()) / 1000) }}s</span>
+          <span v-if="run.finished_at">{{ t('analysis.duration') }}: {{ formatNumber(Math.round((new Date(run.finished_at).getTime() - new Date(run.started_at ?? run.created_at).getTime()) / 1000), lang) }} {{ t('analysis.seconds') }}</span>
           <Eye class="h-4 w-4" />
         </div>
       </div>

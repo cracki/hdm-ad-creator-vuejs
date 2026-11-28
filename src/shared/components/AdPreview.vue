@@ -68,7 +68,7 @@ const ctaClass = computed(() => ctaColors[props.ad.cta] ?? ctaColors.default)
         </div>
         <div>
           <div class="text-sm font-semibold">{{ ad.brand_name ?? 'Brand Name' }}</div>
-          <div class="text-[11px] text-muted-foreground">Sponsored · 🌐</div>
+          <div class="text-[11px] text-muted-foreground">{{ t('adpreview.sponsored') }} · 🌐</div>
         </div>
         <div class="ms-auto text-[11px] text-muted-foreground">···</div>
       </div>
@@ -111,7 +111,7 @@ const ctaClass = computed(() => ctaColors[props.ad.cta] ?? ctaColors.default)
         </div>
         <div>
           <div class="text-sm font-semibold">{{ ad.brand_name ?? 'Brand Name' }}</div>
-          <div class="text-[11px] text-muted-foreground">Promoted · 1st</div>
+          <div class="text-[11px] text-muted-foreground">{{ t('adpreview.promoted') }} · ۱</div>
         </div>
         <div class="ms-auto text-[11px] text-muted-foreground">···</div>
       </div>

@@ -658,7 +658,7 @@ setActions([{ label: t('variant.exportCSV'), icon: Download, handler: exportCSV 
       <div v-if="metaVariants.length > 0">
         <div class="flex items-center gap-2 mb-4">
           <Bookmark class="h-4 w-4 text-accent-cyan" />
-          <h3 class="text-sm font-semibold">{{ metaVariants.length }} Meta Creative {{ t('variant.totalVariants') }}</h3>
+          <h3 class="text-sm font-semibold">{{ metaVariants.length }} {{ t('variant.metaCreative') }}</h3>
           <span class="text-[11px] px-1.5 py-0.5 rounded bg-accent-cyan/20 text-accent-cyan">Meta</span>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">

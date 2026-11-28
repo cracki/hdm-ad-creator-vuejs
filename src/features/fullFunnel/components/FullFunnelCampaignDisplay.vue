@@ -7,6 +7,7 @@ import {
   Image as ImageIcon, Loader2, AlertCircle,
 } from 'lucide-vue-next'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatMoney } from '@/shared/utils/format'
 import StepExportButton from '@/shared/components/StepExportButton.vue'
 import { useConfetti } from '@/shared/composables/useConfetti'
 import { exportFullFunnelCSV, exportFullFunnelPDF, exportFullFunnelPPTX } from '@/shared/utils/exportFullFunnel'
@@ -35,7 +36,7 @@ const emit = defineEmits<{
   reset: []
 }>()
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const confetti = useConfetti()
 
 const activeTab = ref<'overview' | 'ads' | 'strategies' | 'visuals' | 'targeting' | 'schedule'>('overview')
@@ -260,7 +261,7 @@ const totalAds = computed(() => Object.values(adsByStage.value).flat().length)
         </div>
         <div class="p-3 rounded-lg bg-overlay-subtle">
           <div class="text-xs text-muted-foreground">{{ t('funnelLauncher.budgetLabel') }}</div>
-          <div class="text-xl font-bold">{{ currency }} {{ budget.toLocaleString() }}</div>
+          <div class="text-xl font-bold">{{ formatMoney(budget, currency, lang) }}</div>
         </div>
         <div class="p-3 rounded-lg bg-overlay-subtle">
           <div class="text-xs text-muted-foreground">{{ t('funnelLauncher.durationLabel') }}</div>
@@ -603,8 +604,8 @@ const totalAds = computed(() => Object.values(adsByStage.value).flat().length)
               <th class="px-3 py-2 text-start text-muted-foreground font-medium">{{ t('funnelLauncher.date') }}</th>
               <th class="px-3 py-2 text-start text-muted-foreground font-medium">{{ t('funnelLauncher.time') }}</th>
               <th class="px-3 py-2 text-start text-muted-foreground font-medium">{{ t('funnelLauncher.dayOfWeek') }}</th>
-              <th class="px-3 py-2 text-start text-muted-foreground font-medium">Platform</th>
-              <th class="px-3 py-2 text-start text-muted-foreground font-medium">Stage</th>
+              <th class="px-3 py-2 text-start text-muted-foreground font-medium">{{ t('platform.tableHeader') }}</th>
+              <th class="px-3 py-2 text-start text-muted-foreground font-medium">{{ t('campaign.stageHeader') }}</th>
               <th class="px-3 py-2 text-start text-muted-foreground font-medium">{{ t('funnelLauncher.adFormat') }}</th>
               <th class="px-3 py-2 text-start text-muted-foreground font-medium">{{ t('funnelLauncher.headlinePreview') }}</th>
               <th class="px-3 py-2 text-start text-muted-foreground font-medium">{{ t('funnelLauncher.notes') }}</th>
@@ -633,7 +634,7 @@ const totalAds = computed(() => Object.values(adsByStage.value).flat().length)
       </div>
 
       <div v-if="!publishingSchedule.length" class="surface-card p-8 text-center text-sm text-muted-foreground">
-        No schedule data available
+        {{ t('funnelLauncher.noSchedule') }}
       </div>
     </div>
   </div>

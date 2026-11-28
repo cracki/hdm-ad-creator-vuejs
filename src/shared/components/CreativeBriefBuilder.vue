@@ -181,7 +181,7 @@ const progressPct = computed(() => Math.round((filledCount.value / 5) * 100))
 
     <!-- Platforms -->
     <div>
-      <div class="text-xs font-medium text-muted-foreground mb-2">Platforms</div>
+      <div class="text-xs font-medium text-muted-foreground mb-2">{{ t('platform.pluralTitle') }}</div>
       <div class="flex flex-wrap gap-2">
         <button
           v-for="p in PLATFORM_OPTIONS"

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { X, Copy } from 'lucide-vue-next'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDateTime } from '@/shared/utils/format'
 import { useToast } from '@/shared/composables/useToast'
 
 const props = defineProps<{
@@ -12,7 +13,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const toast = useToast()
 
 const adCopy = computed(() => {
@@ -169,7 +170,7 @@ function copyFullAdCopy() {
               </div>
               <div v-if="variant.created_at" class="flex items-center gap-2 p-2.5 rounded-lg bg-overlay-subtle border border-border/30">
                 <span class="text-muted-foreground">{{ t('variant.createdAt') }}:</span>
-                <span class="font-medium">{{ new Date(variant.created_at).toLocaleString() }}</span>
+                <span class="font-medium">{{ formatDateTime(variant.created_at, lang) }}</span>
               </div>
             </div>
           </section>

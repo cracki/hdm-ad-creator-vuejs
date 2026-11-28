@@ -238,7 +238,7 @@ setActions([
           </div>
           <div>
             <div class="text-lg font-bold leading-none">{{ stats.total }}</div>
-            <div class="text-[10px] text-muted-foreground mt-0.5">Total</div>
+            <div class="text-[10px] text-muted-foreground mt-0.5">{{ t('common.total') }}</div>
           </div>
         </div>
         <div class="surface-card p-3 flex items-center gap-3">

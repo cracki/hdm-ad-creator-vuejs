@@ -7,12 +7,13 @@ import ContentGapsRenderer from '@/shared/components/renderers/ContentGapsRender
 import MarketHistoryList from '../components/MarketHistoryList.vue'
 import InsightItemActions from '../components/InsightItemActions.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDate } from '@/shared/utils/format'
 import { useConfetti } from '@/shared/composables/useConfetti'
 import { useGetContentGaps, useContentGapsHistory } from '../queries'
 import { exportContentGapsPDF, exportContentGapsPPTX, exportContentGapsXLSX } from '@/shared/utils/exportMarket'
 import type { ContentGapsResponse, ContentIntelligenceRun } from '../types'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const gapsMutation = useGetContentGaps()
 const confetti = useConfetti()
 
@@ -160,7 +161,7 @@ async function handleExport(format: 'pdf' | 'pptx' | 'xlsx') {
       <div v-if="gapsResult && !loading">
         <div class="flex items-center justify-between mb-4">
           <div class="text-xs text-muted-foreground">
-            <span v-if="selectedHistoryUuid">{{ t('market.history.runFrom', { date: new Date(selectedHistoryDate ?? '').toLocaleDateString() }) }}</span>
+            <span v-if="selectedHistoryUuid">{{ t('market.history.runFrom', { date: formatDate(selectedHistoryDate, lang) }) }}</span>
             <span v-else>{{ t('market.analysisComplete') }}</span>
           </div>
           <div class="flex items-center gap-2">

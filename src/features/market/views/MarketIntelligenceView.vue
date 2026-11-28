@@ -10,6 +10,7 @@ import ContentMatrixRenderer from '@/shared/components/renderers/ContentMatrixRe
 import TopPerformingContentRenderer from '@/shared/components/renderers/TopPerformingContentRenderer.vue'
 import MarketHistoryList from '../components/MarketHistoryList.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDate } from '@/shared/utils/format'
 import { useBrands, useBrandServices } from '@/features/brands/queries'
 import { useAutoSelectBrand } from '@/shared/composables/useAutoSelectBrand'
 import { useConfetti } from '@/shared/composables/useConfetti'
@@ -21,7 +22,7 @@ useTourRegistration(marketIntelligenceTour)
 import { useRunContentIntelligence, useContentIntelligenceHistory } from '../queries'
 import type { ContentIntelligenceRun, ContentIntelligenceResult } from '../types'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const { data: brands } = useBrands()
 const runMutation = useRunContentIntelligence()
 const confetti = useConfetti()
@@ -286,7 +287,7 @@ function backToForm() {
           <div class="flex items-center gap-2">
             <Check class="h-4 w-4 text-success" />
             <span class="text-xs text-muted-foreground">
-              <span v-if="selectedHistoryUuid">{{ t('market.history.runFrom', { date: new Date(selectedHistoryDate ?? '').toLocaleDateString() }) }}</span>
+              <span v-if="selectedHistoryUuid">{{ t('market.history.runFrom', { date: formatDate(selectedHistoryDate, lang) }) }}</span>
               <span v-else>{{ t('market.completed') }}</span>
             </span>
           </div>

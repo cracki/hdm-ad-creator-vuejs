@@ -7,6 +7,7 @@ import {
 } from 'lucide-vue-next'
 import Topbar from '@/layout/Topbar.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDate } from '@/shared/utils/format'
 import { useAuthStore } from '@/features/auth/store'
 import { useBrands } from '@/features/brands/queries'
 import { useCampaigns } from '@/features/campaigns/queries'
@@ -14,7 +15,7 @@ import SkeletonLoader from '@/shared/components/SkeletonLoader.vue'
 import GuidedAction from '@/shared/components/guided-actions/GuidedAction.vue'
 import { useProductTour } from '@/shared/composables/useProductTour'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const auth = useAuthStore()
 const { data: brands, isLoading: brandsLoading } = useBrands()
 const { data: campaigns, isLoading: campaignsLoading } = useCampaigns()
@@ -205,7 +206,7 @@ const recentBrands = computed(() => {
               <div class="text-sm font-medium truncate">{{ camp.name }}</div>
               <div class="text-[11px] text-muted-foreground">
                 {{ camp.brand?.company_name ?? '—' }}
-                <span class="ms-2">{{ new Date(camp.created_at).toLocaleDateString() }}</span>
+                <span class="ms-2">{{ formatDate(camp.created_at, lang) }}</span>
               </div>
             </div>
             <span

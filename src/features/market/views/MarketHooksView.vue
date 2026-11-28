@@ -11,12 +11,13 @@ import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import MarketHistoryList from '../components/MarketHistoryList.vue'
 import InsightItemActions from '../components/InsightItemActions.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { formatDate } from '@/shared/utils/format'
 import { useConfetti } from '@/shared/composables/useConfetti'
 import { useGenerateAIHooks, useAIHooksHistory } from '../queries'
 import { exportHooksPDF, exportHooksPPTX, exportHooksXLSX } from '@/shared/utils/exportMarket'
 import type { AIHook, AIHookType, AIHookPlatform, AIHooksResponse, ContentIntelligenceRun } from '../types'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const hooksMutation = useGenerateAIHooks()
 const confetti = useConfetti()
 
@@ -280,7 +281,7 @@ const platformLabels: Record<AIHookPlatform, string> = {
               <span>{{ t('market.sourceTitles') }}: {{ hooksResult.source_titles_count }}</span>
               <template v-if="selectedHistoryUuid">
                 <span class="hidden sm:inline">&middot;</span>
-                <span>{{ t('market.history.runFrom', { date: new Date(selectedHistoryDate ?? '').toLocaleDateString() }) }}</span>
+                <span>{{ t('market.history.runFrom', { date: formatDate(selectedHistoryDate, lang) }) }}</span>
               </template>
             </div>
           </div>
