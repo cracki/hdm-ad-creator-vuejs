@@ -99,6 +99,7 @@ export const translations = {
   'newbrand.dropLogo': { en: 'Drop your logo here', ar: 'أفلِت شعارك هنا', fa: 'لوگو را اینجا رها کن' },
   'newbrand.logoHint': { en: 'PNG, JPG or SVG · up to 5MB', ar: 'PNG أو JPG أو SVG · حتى ٥ ميغابايت', fa: 'PNG، JPG یا SVG · تا ۵ مگابایت' },
   'newbrand.color': { en: 'Brand color', ar: 'لون العلامة', fa: 'رنگ برند' },
+  'ppc.budgetShareWithAmount': { en: 'Budget share: {text}', ar: 'حصة الميزانية: {text}', fa: 'سهم بودجه: {text}' },
   'newbrand.social': { en: 'Social profiles', ar: 'حسابات التواصل', fa: 'حساب‌های اجتماعی' },
   'newbrand.s3.h': { en: 'Ready to launch', ar: 'جاهز للإطلاق', fa: 'آماده اجرا' },
   'newbrand.s3.sub': { en: 'We\'ll run a full brand intelligence pass — it usually takes up to a few minutes.', ar: 'سنُجري تحليلاً شاملاً للعلامة — يستغرق عادةً حتى بضع دقائق.', fa: 'یک تحلیل کامل برند انجام می‌دهیم — معمولاً تا چند دقیقه طول می‌کشد.' },

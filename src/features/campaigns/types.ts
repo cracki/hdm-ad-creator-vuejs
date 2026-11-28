@@ -1,5 +1,6 @@
 import type { TKey } from '@/shared/utils/translations'
 import { campaignProgress } from './steps'
+import { formatNumber, formatMoney } from '@/shared/utils/format'
 import type { CampaignProgress } from './steps'
 
 export type CampaignStatus = 'draft' | 'in_progress' | 'completed' | 'archived'
@@ -606,10 +607,30 @@ export function ppcServiceDetailRows(svc: Record<string, unknown> | null | undef
   push('ppc.detail.valueProp', svc.unique_value_proposition, svc.value_proposition)
   push('ppc.detail.budget', svc.budget_allocation, svc.recommended_budget, svc.budget)
   const budgetShare = ppcServiceBudgetShare(svc)
-  if (budgetShare != null) push('ppc.budgetShareRow', `${budgetShare}%`)
+  if (budgetShare != null) {
+    // The share is stateable in money when the campaign carried a budget
+    // (QA8, T40; A16): "40% · ۲۰٬۰۰۰٬۰۰۰ تومان".
+    const amount = readBudgetAmount(svc)
+    push(
+      'ppc.budgetShareRow',
+      amount ? `${formatNumber(budgetShare, 'fa')}% · ${amount}` : `${budgetShare}%`,
+    )
+  }
   push('ppc.detail.reasoning', svc.reasoning, svc.rationale, svc.notes, svc.analysis)
   push('ppc.detail.risk', svc.key_risk, svc.risk)
   return rows
+}
+
+/**
+ * The budget amount the backend stamps on a service card (QA8, T40), worded
+ * in Persian with its currency; null when the payload carries none.
+ */
+function readBudgetAmount(svc: Record<string, unknown>): string | null {
+  const amount = Number(svc.budget_amount)
+  const currency = String(svc.budget_currency ?? '').trim()
+  if (!Number.isFinite(amount) || !currency) return null
+  const worded = formatMoney(amount, currency, 'fa')
+  return worded ?? `${formatNumber(amount, 'fa')} ${currency}`
 }
 
 /** Whether a service card has anything to reveal when expanded. */

@@ -649,6 +649,18 @@ async function handleSubmit() {
               <span class="text-muted-foreground shrink-0">{{ t('newbrand.row.color') }}</span>
               <span class="font-medium truncate text-end">{{ form.brand_color || '—' }}</span>
             </div>
+            <!-- QA8 (T41; A8/A48): the review step used to hide the social
+                 profiles the scan found, so the user confirmed rows they
+                 could not see. -->
+            <div
+              v-for="(url, platform) in socialLinks"
+              :key="platform"
+              class="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+              :data-testid="`review-social-${platform}`"
+            >
+              <span class="text-muted-foreground shrink-0">{{ t('newbrand.social') }} — {{ platform }}</span>
+              <span class="font-medium truncate text-end">{{ url || '—' }}</span>
+            </div>
           </div>
 
           <div v-if="error" class="text-sm text-destructive">{{ error }}</div>
