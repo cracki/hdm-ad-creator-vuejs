@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { MonitorSmartphone, Loader2, Check, Shield, Sparkles } from 'lucide-vue-next'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { campaignsApi } from '@/features/campaigns/api'
 import { useRecommendPlatforms } from '@/features/campaigns/queries'
 import { operationManager } from '@/infrastructure/operations/operationManager'
@@ -80,7 +81,7 @@ async function savePlatforms() {
     })
     emit('completed')
   } catch (e: any) {
-    error.value = e?.response?.data?.detail ?? e?.message ?? 'Failed to save'
+    error.value = apiErrorMessage(e, t)
   } finally {
     saving.value = false
     operationManager.finish(opKey)

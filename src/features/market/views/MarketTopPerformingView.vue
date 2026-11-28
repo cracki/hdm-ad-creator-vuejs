@@ -4,6 +4,7 @@ import { TrendingUp, Loader2, AlertCircle, RefreshCw, MapPin, ShoppingBag, Downl
 import Topbar from '@/layout/Topbar.vue'
 import TopPerformingContentRenderer from '@/shared/components/renderers/TopPerformingContentRenderer.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { formatDate } from '@/shared/utils/format'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import { useConfetti } from '@/shared/composables/useConfetti'
@@ -58,7 +59,7 @@ async function runTopPerforming() {
     })
     topResult.value = res.data as unknown as TopPerformingContentResponse
   } catch (e: any) {
-    error.value = e?.response?.data?.detail ?? e?.message ?? t('market.error')
+    error.value = apiErrorMessage(e, t, 'e')
   } finally {
     loading.value = false
   }

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { Sparkles, Loader2, AlertCircle, ArrowLeft } from 'lucide-vue-next'
 import Topbar from '@/layout/Topbar.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { useCreativeAngles, useFunnelStages, usePlatformConfigs, useGenerateAdLibrary } from '../queries'
 import { useBrands } from '@/features/brands/queries'
@@ -67,7 +68,7 @@ async function generate() {
       router.push(`/ad-library/runs/${generatedRunUuid.value}`)
     }
   } catch (e: any) {
-    error.value = e?.response?.data?.detail ?? e?.message ?? t('adlib.errorGenerate')
+    error.value = apiErrorMessage(e, t, 'e')
   } finally {
     loading.value = false
   }

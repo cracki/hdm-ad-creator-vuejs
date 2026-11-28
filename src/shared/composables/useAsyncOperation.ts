@@ -1,4 +1,6 @@
 import { ref, onUnmounted, type Ref } from 'vue'
+import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 
 export interface UseAsyncOperationOptions {
   timeout?: number
@@ -9,6 +11,8 @@ export function useAsyncOperation<T = any>(options: UseAsyncOperationOptions = {
   const data: Ref<T | null> = ref(null)
   const loading = ref(false)
   const error: Ref<string | null> = ref(null)
+  // The wording of a failure follows the panel (QA8, T32).
+  const { t } = useI18n()
 
   let controller: AbortController | null = null
   const timeoutMs = options.timeout ?? 300_000
@@ -42,7 +46,7 @@ export function useAsyncOperation<T = any>(options: UseAsyncOperationOptions = {
 
     timeoutTimer = setTimeout(() => {
       controller?.abort()
-      error.value = 'Operation timed out'
+      error.value = t('error.operationTimeout')
       loading.value = false
     }, timeoutMs)
 
@@ -52,7 +56,7 @@ export function useAsyncOperation<T = any>(options: UseAsyncOperationOptions = {
       return result
     } catch (e: any) {
       if (e.name === 'CanceledError' || e.name === 'AbortError') return null
-      error.value = e?.response?.data?.detail ?? e?.message ?? 'Operation failed'
+      error.value = apiErrorMessage(e, t)
       return null
     } finally {
       loading.value = false

@@ -7,6 +7,7 @@ import ContentGapsRenderer from '@/shared/components/renderers/ContentGapsRender
 import MarketHistoryList from '../components/MarketHistoryList.vue'
 import InsightItemActions from '../components/InsightItemActions.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { formatDate } from '@/shared/utils/format'
 import { useConfetti } from '@/shared/composables/useConfetti'
 import { useGetContentGaps, useContentGapsHistory } from '../queries'
@@ -49,7 +50,7 @@ async function runGaps() {
     })
     gapsResult.value = res.data as unknown as ContentGapsResponse
   } catch (e: any) {
-    error.value = e?.response?.data?.detail ?? e?.message ?? t('market.error')
+    error.value = apiErrorMessage(e, t, 'e')
   } finally {
     loading.value = false
   }

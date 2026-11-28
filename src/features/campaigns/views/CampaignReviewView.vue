@@ -8,6 +8,7 @@ import ImageLightbox from '@/shared/components/ImageLightbox.vue'
 import Topbar from '@/layout/Topbar.vue'
 import AdReviewCard from '../components/AdReviewCard.vue'
 import { useI18n, languageNativeLabel } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { useCampaign, useCampaignAds, useCampaignVisuals, useCompleteCampaign } from '../queries'
 import { operationManager } from '@/infrastructure/operations/operationManager'
@@ -167,7 +168,7 @@ async function completeCampaign() {
     // else shows it (no global mutation error handler). The `missing` step
     // slugs render as localized chips under the banner.
     const err = e as { response?: { data?: { detail?: string; missing?: unknown } }; message?: string }
-    const detail = err?.response?.data?.detail ?? err?.message ?? t('review.completeFailed')
+    const detail = apiErrorMessage(err, t, 'err')
     const missing = Array.isArray(err?.response?.data?.missing)
       ? (err?.response?.data?.missing as string[])
       : []

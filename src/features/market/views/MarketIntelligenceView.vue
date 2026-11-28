@@ -10,6 +10,7 @@ import ContentMatrixRenderer from '@/shared/components/renderers/ContentMatrixRe
 import TopPerformingContentRenderer from '@/shared/components/renderers/TopPerformingContentRenderer.vue'
 import MarketHistoryList from '../components/MarketHistoryList.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { formatDate } from '@/shared/utils/format'
 import { useBrands, useBrandServices } from '@/features/brands/queries'
 import { useAutoSelectBrand } from '@/shared/composables/useAutoSelectBrand'
@@ -152,7 +153,7 @@ async function runIntelligence() {
     })
     result.value = res.data
   } catch (e: any) {
-    error.value = e?.response?.data?.detail ?? e?.message ?? t('market.error')
+    error.value = apiErrorMessage(e, t, 'e')
   } finally {
     loading.value = false
   }

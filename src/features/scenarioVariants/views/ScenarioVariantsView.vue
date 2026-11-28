@@ -6,6 +6,7 @@ import {
 } from 'lucide-vue-next'
 import Topbar from '@/layout/Topbar.vue'
 import { useI18n, LANGS, type Lang } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
 import { exportCsv } from '@/shared/utils/csv'
@@ -212,7 +213,7 @@ async function generateVisuals(variantUuids?: string[]) {
     await refreshPersistedVariants()
   } catch (e: unknown) {
     const err = e as { response?: { data?: { detail?: string } }; message?: string }
-    visualsError.value = err?.response?.data?.detail ?? err?.message ?? t('visual.failed')
+    visualsError.value = apiErrorMessage(err, t, 'err')
   } finally {
     generatingVisuals.value = false
   }

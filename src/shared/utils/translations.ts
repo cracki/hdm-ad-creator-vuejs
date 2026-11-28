@@ -1260,6 +1260,13 @@ export const translations = {
   'common.exportJson': { en: 'Export JSON', ar: 'تصدير JSON', fa: 'خروجی JSON' },
   'common.saved': { en: 'Saved successfully', ar: 'تم الحفظ بنجاح', fa: 'با موفقیت ذخیره شد' },
   'common.deleted': { en: 'Deleted successfully', ar: 'تم الحذف بنجاح', fa: 'با موفقیت حذف شد' },
+  // QA8 (T32): the machine-readable failure codes the API sets, named by the panel
+  'error.operationTimeout': { en: 'The operation took too long — try again.', ar: 'استغرقت العملية وقتاً طويلاً — حاول مجدداً.', fa: 'عملیات بیش از حد طول کشید — دوباره تلاش کنید.' },
+  'error.generic': { en: 'Something went wrong. Try again.', ar: 'حدث خطأ ما. حاول مرة أخرى.', fa: 'مشکلی پیش آمد. دوباره تلاش کنید.' },
+  'error.adOverLimit': { en: 'An ad exceeds its platform\'s character limits — shorten or delete it first.', ar: 'إعلان يتجاوز حدود الأحرف للمنصة — اختصره أو احذفه أولاً.', fa: 'یک آگهی از حد کاراکتر پلتفرم خود بیرون زده — ابتدا کوتاهش کنید یا حذفش کنید.' },
+  'error.missingVisual': { en: 'This campaign is missing visuals — generate one for each ad first.', ar: 'الحملة تنقصها المرئيات — أنشئ واحدة لكل إعلان أولاً.', fa: 'این کمپین تصویر ندارد — ابتدا برای هر آگهی تصویر بسازید.' },
+  'error.llmTimeout': { en: 'The AI took too long to answer. Try again.', ar: 'استغرق الذكاء الاصطناعي وقتاً طويلاً. حاول مرة أخرى.', fa: 'هوش مصنوعی دیر جواب داد. دوباره تلاش کنید.' },
+  'error.rateLimited': { en: 'Too many requests in a short time — wait a moment and try again.', ar: 'طلبات كثيرة في وقت قصير — انتظر لحظة وحاول مجدداً.', fa: 'در مدت کوتاه درخواست زیادی فرستاده شده — کمی صبر کنید و دوباره تلاش کنید.' },
   'common.operationFailed': { en: 'Operation failed', ar: 'فشلت العملية', fa: 'عملیات ناموفق بود' },
   'common.somethingWrong': { en: 'Something went wrong', ar: 'حدث خطأ ما', fa: 'مشکلی پیش آمد' },
   // QA round 3 fix 2: capped fallback service suggestions.

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Download, Loader2, Check, AlertCircle } from 'lucide-vue-next'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { useCompleteCampaign } from '@/features/campaigns/queries'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { formatCampaignBudget } from '@/features/campaigns/types'
@@ -53,7 +54,7 @@ async function completeCampaign() {
     // else shows it (no global mutation error handler). The `missing` step
     // slugs render as localized chips under the banner.
     const err = e as { response?: { data?: { detail?: string; missing?: unknown } }; message?: string }
-    completeError.value = err?.response?.data?.detail ?? err?.message ?? t('review.completeFailed')
+    completeError.value = apiErrorMessage(err, t, 'err')
     completeMissing.value = Array.isArray(err?.response?.data?.missing)
       ? (err?.response?.data?.missing as string[])
       : []

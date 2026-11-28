@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Topbar from '@/layout/Topbar.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { useToast } from '@/shared/composables/useToast'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import AnalysisPayloadRenderer from '@/shared/components/AnalysisPayloadRenderer.vue'
@@ -75,7 +76,7 @@ async function handleAnalyze(uuid: string) {
   try {
     await analyzeMutation.mutateAsync(uuid)
   } catch (err: any) {
-    const msg = err?.code === 'ECONNABORTED' ? t('errors.timeout') : (err?.response?.data?.detail ?? err?.message ?? t('errors.generic'))
+    const msg = err?.code === 'ECONNABORTED' ? t('errors.timeout') : (apiErrorMessage(err, t, 'err'))
     toast.error(msg)
   } finally {
     analyzingUuid.value = null

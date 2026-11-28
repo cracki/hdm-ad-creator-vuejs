@@ -8,6 +8,7 @@ import {
 } from 'lucide-vue-next'
 import Topbar from '@/layout/Topbar.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { useToast } from '@/shared/composables/useToast'
 import { useCampaign } from '@/features/campaigns/queries'
@@ -122,7 +123,7 @@ async function generateRunVisuals(variantUuids?: string[]) {
     await fetchVariants(runUuid.value)
   } catch (e: unknown) {
     const err = e as { response?: { data?: { detail?: string } }; message?: string }
-    visualsError.value = err?.response?.data?.detail ?? err?.message ?? t('visual.failed')
+    visualsError.value = apiErrorMessage(err, t, 'err')
   } finally {
     generatingVisuals.value = false
   }

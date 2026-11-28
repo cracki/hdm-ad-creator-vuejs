@@ -5,6 +5,7 @@ import { MonitorSmartphone, ArrowLeft, ArrowRight, Loader2, Shield, Check, X, Sp
 import Topbar from '@/layout/Topbar.vue'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { useCampaign, useRecommendPlatforms } from '../queries'
 import { campaignsApi } from '../api'
@@ -162,7 +163,7 @@ async function savePlatforms() {
     selected.value.clear()
     goNext()
   } catch (e: any) {
-    error.value = e?.response?.data?.detail ?? e?.message ?? 'Failed to save'
+    error.value = apiErrorMessage(e, t)
   } finally {
     saving.value = false
     operationManager.finish(opKey)
@@ -186,7 +187,7 @@ async function removePlatform(key: string) {
     })
     queryClient.invalidateQueries({ queryKey: ['campaigns', campaignUuid] })
   } catch (e: any) {
-    error.value = e?.response?.data?.detail ?? e?.message ?? 'Failed to remove'
+    error.value = apiErrorMessage(e, t)
   } finally {
     saving.value = false
     operationManager.finish(opKey)

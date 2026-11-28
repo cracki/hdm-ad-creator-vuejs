@@ -7,6 +7,7 @@ import {
   Image as ImageIcon, Loader2, AlertCircle,
 } from 'lucide-vue-next'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { formatMoney } from '@/shared/utils/format'
 import StepExportButton from '@/shared/components/StepExportButton.vue'
 import { useConfetti } from '@/shared/composables/useConfetti'
@@ -146,7 +147,7 @@ async function generateConceptImages(conceptIndexes?: number[]) {
     applyConceptResults(data?.results ?? [])
   } catch (e: unknown) {
     const err = e as { response?: { data?: { detail?: string } }; message?: string }
-    visualsError.value = err?.response?.data?.detail ?? err?.message ?? t('visual.failed')
+    visualsError.value = apiErrorMessage(err, t, 'err')
   } finally {
     visualsGenerating.value = false
   }

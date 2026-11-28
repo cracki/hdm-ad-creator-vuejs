@@ -4,6 +4,7 @@ import { Grid3X3, Loader2, AlertCircle, RefreshCw, MapPin, ShoppingBag, Users, D
 import Topbar from '@/layout/Topbar.vue'
 import ContentMatrixRenderer from '@/shared/components/renderers/ContentMatrixRenderer.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { formatDate } from '@/shared/utils/format'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import { useConfetti } from '@/shared/composables/useConfetti'
@@ -60,7 +61,7 @@ async function runMatrix() {
     })
     matrixResult.value = res.data as unknown as ContentMatrixResponse
   } catch (e: any) {
-    error.value = e?.response?.data?.detail ?? e?.message ?? t('market.error')
+    error.value = apiErrorMessage(e, t, 'e')
   } finally {
     loading.value = false
   }
