@@ -1,7 +1,7 @@
 // Hashed assets may be cached across releases. Navigations always prefer the network.
-const CACHE_NAME = 'hdm-assets-v1.3.0'
+const CACHE_NAME = 'hdm-assets-v1.3.1'
 const RANGE_BYTES = 32 * 1024
-let rangeQueue = Promise.resolve()
+let assetQueue = Promise.resolve()
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => {
@@ -49,10 +49,9 @@ async function recoverAsset(path) {
   const bytes = new Uint8Array(total)
   for (let start = 0; start < total; start += RANGE_BYTES) {
     const end = Math.min(start + RANGE_BYTES, total) - 1
-    // Keep recovery transfers from contending for the same connection.
-    const range = rangeQueue.then(() => readRange(url, start, end, total))
-    rangeQueue = range.catch(() => {})
-    bytes.set(await range, start)
+    const range = await readRange(url, start, end, total)
+      .catch(() => readRange(url, start, end, total))
+    bytes.set(range, start)
   }
   return new Response(bytes, { headers: { 'Content-Type': type } })
 }
@@ -62,16 +61,20 @@ async function serveAsset(request, path) {
   const cached = await cache.match(request)
   if (cached) return cached
 
-  let response
   if (/\.(js|css)$/.test(path)) {
-    try {
-      response = await readAsset(request)
-    } catch {
-      response = await recoverAsset(path)
-    }
-  } else {
-    response = await fetch(request)
+    // The reverse proxy can stall when many uncached scripts and styles
+    // share a connection. Finish each transfer before starting the next.
+    const download = assetQueue.then(async () => {
+      const earlier = await cache.match(request)
+      if (earlier) return earlier
+      const response = await readAsset(request).catch(() => recoverAsset(path))
+      if (response.ok) await cache.put(request, response.clone())
+      return response
+    })
+    assetQueue = download.catch(() => {})
+    return download
   }
+  const response = await fetch(request)
   if (response.ok) await cache.put(request, response.clone())
   return response
 }
