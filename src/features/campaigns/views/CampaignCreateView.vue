@@ -4,14 +4,16 @@ import { useRouter } from 'vue-router'
 import { ArrowLeft, ChevronDown, Megaphone, Languages } from 'lucide-vue-next'
 import Topbar from '@/layout/Topbar.vue'
 import ServiceSelector from '@/shared/components/ServiceSelector.vue'
+import CountryCitySelect from '@/shared/components/CountryCitySelect.vue'
 import { useI18n, LANGS, type Lang } from '@/shared/utils/i18n'
 import { useBrands, useBrandServices } from '@/features/brands/queries'
 import { managedServiceNames, selectServiceSuggestions, SERVICE_SUGGESTION_CAP, type ServiceSuggestion } from '@/features/brands/serviceSuggestions'
 import { useAutoSelectBrand } from '@/shared/composables/useAutoSelectBrand'
 import { useCreateCampaign } from '../queries'
+import type { TargetMarket } from '../types'
 
 const router = useRouter()
-const { t } = useI18n()
+const { t, lang } = useI18n()
 
 const { data: brands } = useBrands()
 const createMutation = useCreateCampaign()
@@ -19,7 +21,11 @@ const createMutation = useCreateCampaign()
 const selectedBrandUuid = ref('')
 useAutoSelectBrand(selectedBrandUuid)
 const campaignName = ref('')
+const objective = ref('')
+const confirmedOffer = ref('')
+const targetMarket = ref<TargetMarket>({ country: '', city: '' })
 const creating = ref(false)
+const canCreate = computed(() => !!selectedBrandUuid.value && !!campaignName.value.trim() && !creating.value)
 
 // Campaign language (F22): one output language for ALL generated content.
 // FA-15: defaults FROM THE BRAND (scan-detected site language) instead of
@@ -43,11 +49,41 @@ const budgetAmount = ref('')
 const budgetCurrency = ref<string>('USD')
 
 function budgetPayload(): { total_budget: number; currency: string } | Record<string, never> {
-  // v-model on type="number" inputs auto-casts to number (empty → '')
-  const raw = String(budgetAmount.value ?? '').trim()
+  const raw = normalizedBudget(budgetAmount.value)
   const amount = Number(raw)
   if (raw === '' || !Number.isFinite(amount) || amount <= 0) return {}
   return { total_budget: amount, currency: budgetCurrency.value || 'USD' }
+}
+
+function normalizedBudget(value: string): string {
+  return value.trim().replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) - (digit >= '۰' ? 0x06f0 : 0x0660)))
+    .replace(/[,٬\s]/g, '').replace('٫', '.')
+}
+
+function formatBudget(event: Event) {
+  const input = event.target as HTMLInputElement
+  const raw = normalizedBudget(input.value)
+  if (!/^\d*(?:\.\d{0,2})?$/.test(raw)) {
+    input.value = budgetAmount.value
+    return
+  }
+  const [integer = '', decimal] = raw.split('.')
+  const localized = lang.value !== 'en'
+  const group = localized ? '٬' : ','
+  const fraction = decimal === undefined ? '' : (localized ? '٫' : '.') + decimal
+  let formatted = integer.replace(/\B(?=(\d{3})+(?!\d))/g, group) + fraction
+  if (localized) {
+    const digits = lang.value === 'fa' ? '۰۱۲۳۴۵۶۷۸۹' : '٠١٢٣٤٥٦٧٨٩'
+    formatted = formatted.replace(/\d/g, (digit) => digits[Number(digit)]!)
+  }
+  if (formatted !== input.value) {
+    const remaining = normalizedBudget(input.value.slice(input.selectionStart ?? input.value.length)).length
+    input.value = formatted
+    let caret = formatted.length
+    while (caret > 0 && normalizedBudget(formatted.slice(caret)).length < remaining) caret--
+    input.setSelectionRange(caret, caret)
+  }
+  budgetAmount.value = formatted
 }
 
 // Services to advertise (F14): fetched for the chosen brand, selection is
@@ -158,12 +194,17 @@ watch(language, () => { languageTouched.value = true })
 watch(budgetCurrency, () => { currencyTouched.value = true })
 
 async function handleCreate() {
-  if (!selectedBrandUuid.value) return
+  if (!canCreate.value) return
   creating.value = true
   try {
+    const context: Record<string, unknown> = {}
+    const brief = { objective: objective.value.trim(), confirmed_offer: confirmedOffer.value.trim() }
+    if (brief.objective || brief.confirmed_offer) context.campaign_brief = brief
+    if (targetMarket.value.country) context.target_market = targetMarket.value
+    if (serviceSuggestions.value.options.length) context.selected_services = selectedServices.value
     const result = await createMutation.mutateAsync({
       brand_uuid: selectedBrandUuid.value,
-      name: campaignName.value || undefined,
+      name: campaignName.value.trim(),
       language: language.value,
       ...budgetPayload(),
       // FA-17/FA-51: once suggestions exist the selection is ALWAYS
@@ -171,9 +212,7 @@ async function handleCreate() {
       // the user deliberately deselected everything, and the backend
       // must reject that at PPC time instead of silently widening to
       // the whole brand catalog.
-      ...(serviceSuggestions.value.options.length
-        ? { context_payload: { selected_services: selectedServices.value } }
-        : {}),
+      ...(Object.keys(context).length ? { context_payload: context } : {}),
     })
     router.push(`/campaigns/${result.data.campaign_uuid}`)
   } finally {
@@ -235,13 +274,25 @@ async function handleCreate() {
 
       <!-- Campaign name -->
       <div>
-        <label class="text-xs font-medium mb-2 block">{{ t('camp.campaignName') }}</label>
+        <label for="campaign-name" class="text-xs font-medium mb-2 block">{{ t('camp.campaignName') }}</label>
         <input
+          id="campaign-name"
           v-model="campaignName"
+          required
+          maxlength="255"
           :placeholder="t('camp.namePlaceholder')"
           class="w-full h-10 px-3 rounded-lg bg-overlay-subtle border border-border/60 text-sm outline-none focus:border-primary/60 transition"
           data-loc="campaigns.create.name-input"
         />
+      </div>
+
+      <div class="space-y-3">
+        <label for="campaign-objective" class="text-xs font-medium block">{{ t('camp.objective') }}</label>
+        <input id="campaign-objective" v-model="objective" maxlength="300" class="w-full h-10 px-3 rounded-lg bg-overlay-subtle border border-border/60 text-sm" />
+        <label for="campaign-offer" class="text-xs font-medium block">{{ t('camp.confirmedOffer') }}</label>
+        <textarea id="campaign-offer" v-model="confirmedOffer" maxlength="600" class="w-full p-3 rounded-lg bg-overlay-subtle border border-border/60 text-sm" />
+        <p class="text-xs font-medium">{{ t('camp.targetMarket') }}</p>
+        <CountryCitySelect v-model="targetMarket" />
       </div>
 
       <!-- Total budget + currency (F16) -->
@@ -250,11 +301,10 @@ async function handleCreate() {
         <p class="text-[11px] text-muted-foreground mb-2.5">{{ t('camp.budgetHint') }}</p>
         <div class="flex flex-col sm:flex-row gap-2">
           <input
-            v-model="budgetAmount"
-            type="number"
-            min="0"
-            step="any"
+            :value="budgetAmount"
+            type="text"
             inputmode="decimal"
+            @input="formatBudget"
             :placeholder="t('camp.budgetPlaceholder')"
             class="flex-1 h-10 px-3 rounded-lg bg-overlay-subtle border border-border/60 text-sm outline-none focus:border-primary/60 transition"
             data-testid="budget-amount-input"
@@ -327,10 +377,10 @@ async function handleCreate() {
           <ArrowLeft class="h-3.5 w-3.5" /> {{ t('camp.cancel') }}
         </button>
         <button
-          :disabled="!selectedBrandUuid || creating"
+          :disabled="!canCreate"
           :class="[
             'h-10 px-5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition',
-            selectedBrandUuid && !creating
+            canCreate
               ? 'bg-[image:var(--gradient-brand)] text-primary-foreground shadow-[var(--shadow-glow)]'
               : 'bg-overlay-subtle text-muted-foreground cursor-not-allowed',
           ]"

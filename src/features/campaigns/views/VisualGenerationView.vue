@@ -17,7 +17,7 @@ import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { exportVisuals } from '@/shared/utils/exportStep'
 import { getAdCopy } from '../types'
-import type { GeneratedVisual } from '../types'
+import type { GeneratedVisual, VisualAspectRatio } from '../types'
 import { campaignStepName, campaignStepBadge } from '../steps'
 
 interface AdMeta {
@@ -54,8 +54,8 @@ const adsList = computed<AdMeta[]>(() => {
   for (const ad of adsData.value?.ads ?? []) byUuid.set(ad.campaign_ad_uuid, ad)
   const reviewOf = (uuid: string) => byUuid.get(uuid)?.review_status ?? null
   const state = history.state as { adMeta?: AdMeta[] } | null
-  if (Array.isArray(state?.adMeta) && state.adMeta.length) {
-    return state.adMeta.map((ad) => ({ ...ad, review_status: ad.review_status ?? reviewOf(ad.uuid) }))
+  if (!adsData.value && Array.isArray(state?.adMeta)) {
+    return state.adMeta
   }
   return (adsData.value?.ads ?? []).map(a => ({
     uuid: a.campaign_ad_uuid,
@@ -63,7 +63,7 @@ const adsList = computed<AdMeta[]>(() => {
     funnel_stage: a.funnel_stage,
     persona: a.persona,
     headline: getAdCopy(a).headline || null,
-    review_status: a.review_status ?? null,
+    review_status: reviewOf(a.campaign_ad_uuid),
   }))
 })
 
@@ -72,6 +72,7 @@ const isRejected = (ad: AdMeta) => ad.review_status === 'rejected'
 const selectedAdUuids = ref<Set<string>>(new Set())
 
 function toggleAd(uuid: string) {
+  if (!selectableAds.value.some((ad) => ad.uuid === uuid)) return
   if (selectedAdUuids.value.has(uuid)) selectedAdUuids.value.delete(uuid)
   else selectedAdUuids.value.add(uuid)
 }
@@ -96,7 +97,7 @@ function adPlatformLabel(p: string) {
   return map[p] ?? p
 }
 
-const aspectRatio = ref<'1:1' | '2:3' | '3:2' | '4:7' | '7:4'>('1:1')
+const aspectRatio = ref<VisualAspectRatio>('1:1')
 const quality = ref<'auto' | 'low' | 'medium' | 'high'>('auto')
 
 const opKey = computed(() => `${campaignUuid.value}:generate-visuals`)
@@ -109,8 +110,10 @@ const queryClient = useQueryClient()
 const { data: persistedVisuals } = useCampaignVisuals(campaignUuid)
 
 const results = computed<GeneratedVisual[]>(() => {
-  if (visualResult.value?.results?.length) return visualResult.value.results
-  return persistedVisuals.value?.results ?? []
+  const persisted = persistedVisuals.value?.results ?? []
+  const recent: GeneratedVisual[] = visualResult.value?.results ?? []
+  const freshIds = new Set(recent.map((item) => item.visual_id))
+  return [...recent, ...persisted.filter((item) => !freshIds.has(item.visual_id))]
 })
 const generatedCount = computed(() =>
   visualResult.value?.generated_count ?? results.value.filter((v) => v.success).length,
@@ -125,17 +128,18 @@ const adsMissingVisual = computed(() =>
   adsList.value.filter((ad) => !isRejected(ad) && !visualReadyFor(ad.uuid)),
 )
 const visualsComplete = computed(
-  () => !adsLoading.value && adsList.value.every((ad) => isRejected(ad) || visualReadyFor(ad.uuid)),
+  () => !adsLoading.value && selectableAds.value.length > 0 && adsMissingVisual.value.length === 0,
 )
 
 async function generateVisuals() {
-  if (selectedAdUuids.value.size === 0) return
+  const adUuids = selectableAds.value.filter((ad) => selectedAdUuids.value.has(ad.uuid)).map((ad) => ad.uuid)
+  if (!adUuids.length) return
   if (!operationManager.canStart(opKey.value)) return
   operationManager.start(opKey.value)
   try {
     await run(async () => {
       const res = await campaignsApi.generateVisuals(campaignUuid.value, {
-        ad_uuids: Array.from(selectedAdUuids.value),
+        ad_uuids: adUuids,
         aspect_ratio: aspectRatio.value,
         quality: quality.value,
       })
@@ -260,8 +264,8 @@ function openLightbox(src: string, caption: string) {
                   <option value="1:1">1:1</option>
                   <option value="2:3">2:3</option>
                   <option value="3:2">3:2</option>
-                  <option value="4:7">4:7</option>
-                  <option value="7:4">7:4</option>
+                  <option value="4:5">4:5</option>
+                  <option value="9:16">9:16</option>
                 </select>
               </div>
               <div>
@@ -406,6 +410,9 @@ function openLightbox(src: string, caption: string) {
         >
           {{ t('visual.requiredNotice', { count: adsMissingVisual.length }) }}
         </div>
+        <p v-else-if="!adsLoading && adsList.length && !selectableAds.length" class="mb-4 text-sm text-warning">
+          {{ t('visual.needsEligibleAd') }}
+        </p>
 
         <div class="flex items-center justify-between">
           <button

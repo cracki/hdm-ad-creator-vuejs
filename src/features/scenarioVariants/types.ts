@@ -79,7 +79,7 @@ export interface StandaloneVariantsPayload {
   scenario: string
   scenario_details?: Record<string, unknown>
   platforms?: string[]
-  selected_audiences?: string[]
+  selected_audiences?: (string | VariantOption)[]
   selected_styles?: string[]
   selected_formats?: string[]
   selected_meta_frameworks?: string[]

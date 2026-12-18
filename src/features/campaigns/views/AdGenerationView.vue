@@ -17,7 +17,7 @@ import { campaignsApi } from '../api'
 import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { exportAds } from '@/shared/utils/exportStep'
-import { getAdCopy, getPlatformRecommendations } from '../types'
+import { campaignBudgetPlan, getAdCopy, getPlatformRecommendations } from '../types'
 import type { CampaignAd, CampaignAdPlatform, FunnelStage } from '../types'
 import { campaignStepName, campaignStepBadge } from '../steps'
 
@@ -138,6 +138,9 @@ const defaultPlatform = computed<CampaignAdPlatform>(() => {
 })
 
 const defaultFunnelStage = computed<FunnelStage>(() => {
+  const plannedStages = campaignBudgetPlan(campaign.value)?.stages ?? []
+  const leading = [...plannedStages].sort((a, b) => b.percent - a.percent)[0]
+  if (leading && leading.percent > 0) return leading.stage.toUpperCase() as FunnelStage
   const stages: FunnelStage[] = ['TOFU', 'MOFU', 'BOFU']
   const weights: Record<FunnelStage, number> = { TOFU: 0, MOFU: 0, BOFU: 0 }
   const strategies = (campaign.value as any)?.context_payload?.ads_strategy
@@ -272,7 +275,9 @@ function getAdData(ad: CampaignAd): { headline: string; body: string; cta: strin
 }
 
 function onAdUpdated(freshAd: CampaignAd) {
-  localAds.value = localAds.value.map(a => (a.campaign_ad_uuid === freshAd.campaign_ad_uuid ? freshAd : a))
+  const index = localAds.value.findIndex(ad => ad.campaign_ad_uuid === freshAd.campaign_ad_uuid)
+  if (index === -1) localAds.value = [freshAd, ...localAds.value]
+  else localAds.value[index] = freshAd
 }
 
 const adExporting = ref(false)

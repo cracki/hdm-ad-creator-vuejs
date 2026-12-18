@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
 import { useI18n } from '@/shared/utils/i18n'
-import { readFunnelBudgetShare, readFunnelTextField, funnelStageLabelKey } from '../types'
+import { readFunnelBudgetShare, readFunnelTextField, funnelStageLabelKey, planPercents } from '../types'
 
 /**
  * Expandable per-persona funnel cards (QA round 3): one collapsible card per
@@ -47,7 +47,24 @@ const personaCards = computed<PersonaCard[]>(() => {
     if (existing) existing.push(entry)
     else groups.set(name, [entry])
   }
-  return Array.from(groups.entries()).map(([name, stages]) => ({ name, stages }))
+  const cards = Array.from(groups.entries()).map(([name, stages]) => ({ name, stages }))
+  const byStage = new Map<string, StageEntry[]>()
+  for (const { stages } of cards) {
+    for (const stage of stages) {
+      const key = funnelStageLabelKey(stage.stage) || stage.stage
+      const entries = byStage.get(key) ?? []
+      entries.push(stage)
+      byStage.set(key, entries)
+    }
+  }
+  for (const entries of byStage.values()) {
+    if (entries.some(entry => entry.budgetShare === null)) continue
+    const total = entries.reduce((sum, entry) => sum + (entry.budgetShare ?? 0), 0)
+    if (total <= 100) continue
+    const shares = planPercents(Object.fromEntries(entries.map((entry, index) => [index, entry.budgetShare!])))
+    entries.forEach((entry, index) => { entry.budgetShare = shares[String(index)]! })
+  }
+  return cards
 })
 
 // Collapsed by default; keyed per persona so cards toggle independently.

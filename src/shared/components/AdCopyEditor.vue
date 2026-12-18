@@ -95,6 +95,10 @@ const ctaOptions = computed<string[]>(() => {
   return list
 })
 
+watch([isEditing, catalogCtas], ([editing, options]) => {
+  if (editing && !localAd.value.cta?.trim() && options[0]) localAd.value.cta = options[0]
+}, { immediate: true })
+
 function toggleEdit() {
   if (isEditing.value) {
     emit('update', { ...localAd.value })

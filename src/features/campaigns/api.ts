@@ -1,3 +1,4 @@
+import axios from 'axios'
 import apiClient from '@/shared/api/client'
 import type {
   Campaign,
@@ -54,11 +55,32 @@ export const campaignsApi = {
     return apiClient.delete(campaign(uuid))
   },
 
-  runSegmentation(uuid: string, payload: SegmentationRunPayload = {}): Promise<{ data: StepResult }> {
-    return apiClient.post(`${campaign(uuid)}segmentation/`, {
+  async runSegmentation(uuid: string, payload: SegmentationRunPayload = {}, config?: SignalConfig): Promise<{ data: StepResult }> {
+    const response = await apiClient.post<StepResult>(`${campaign(uuid)}segmentation/?async=1`, {
       include_deep_research: true,
       ...payload,
-    })
+    }, config)
+    if (response.data.step.status === 'completed') return response
+    return campaignsApi.waitForSegmentation(uuid, response.data.step.campaign_step_uuid, config?.signal)
+  },
+  async waitForSegmentation(uuid: string, stepUuid: string, signal?: AbortSignal): Promise<{ data: StepResult }> {
+    const url = `${campaign(uuid)}segmentation/${stepUuid}/`
+    const deadline = Date.now() + 30 * 60_000
+    while (Date.now() < deadline) {
+      try {
+        const response = await apiClient.get<StepResult>(url, { signal, timeout: 10_000 })
+        const status = response.data.step.status
+        if (status === 'completed') return response
+        if (status !== 'pending' && status !== 'running') {
+          throw new Error('segmentation_failed')
+        }
+      } catch (error) {
+        if (!axios.isAxiosError(error) || axios.isCancel(error) ||
+            (error.response && error.response.status < 500 && error.response.status !== 429)) throw error
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 2500))
+    }
+    throw new Error('segmentation_timeout')
   },
 
   runPPCViability(uuid: string, payload: StepRefineOptions = {}): Promise<{ data: StepResult }> {

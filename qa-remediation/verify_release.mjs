@@ -95,6 +95,9 @@ async function main() {
     const feCommit = meaningful(fe.commit)
     lines.push(`frontend  commit=${feCommit ?? '(placeholder: ' + fe.commit + ')'} built=${fe.builtAt ?? '?'} via ${fe.source}`)
     if (!feCommit) problems.push('frontend: the deployed build has no real commit (build argument missing)')
+    if (fe.source !== 'version.json' || !fe.builtAt || !Number.isFinite(Date.parse(fe.builtAt))) {
+      problems.push('frontend: version.json with a valid build timestamp is required')
+    }
     if (args.feSha && !sameCommit(feCommit, args.feSha)) {
       problems.push(`frontend: deployed ${feCommit} but expected ${args.feSha}`)
     }
@@ -106,6 +109,9 @@ async function main() {
     const be = await backendIdentity(args.be)
     lines.push(`backend  commit=${be.commit ?? '(none)'} built=${be.builtAt ?? '?'} migrations_pending=${be.migrationsPending ?? '?'}`)
     if (!be.commit) problems.push('backend: the deployed build has no real commit')
+    if (!be.builtAt || !Number.isFinite(Date.parse(be.builtAt))) {
+      problems.push('backend: a valid build_at is required')
+    }
     if (args.beSha && !sameCommit(be.commit, args.beSha)) {
       problems.push(`backend: deployed ${be.commit} but expected ${args.beSha}`)
     }

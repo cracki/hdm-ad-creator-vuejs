@@ -365,8 +365,8 @@ describe('VisualGenerationView — a visual is required and rejected ads are lab
 
     expect(wrapper.find('[data-testid="visual-ad-rejected"]').text()).toContain('Rejected')
     expect(wrapper.find('[data-testid="visual-required-notice"]').exists()).toBe(false)
-    expect(continueButton(wrapper).attributes('disabled')).toBeUndefined()
-    // "Select all" skips it: 0 of 0 selectable.
+    expect(continueButton(wrapper).attributes('disabled')).toBeDefined()
+    // With only rejected ads, the visual step stays blocked.
     expect(wrapper.text()).toContain('0 / 0')
   })
 

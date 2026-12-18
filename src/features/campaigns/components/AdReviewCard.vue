@@ -128,7 +128,10 @@ function submitRefine() {
     return
   }
   refineMutation.mutate(
-    { adUuid: props.ad.campaign_ad_uuid, payload: { feedback } },
+    {
+      adUuid: props.ad.campaign_ad_uuid,
+      payload: { feedback, ...(props.ad.review_status === 'rejected' ? { replacement: true } : {}) },
+    },
     {
       onSuccess: (res) => {
         showRefine.value = false
@@ -142,6 +145,15 @@ function submitRefine() {
 
 // ── Inline edit (AdCopyEditor → PATCH) ────────────────────
 const editing = ref(false)
+const searchAdAssets = computed(() => {
+  if (props.ad.platform !== 'google') return null
+  const strings = (value: unknown) => Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+  const copy = getAdCopy(props.ad)
+  return {
+    headlines: [copy.headline, ...strings(props.ad.data?.headlines).slice(1)].filter(Boolean),
+    descriptions: [copy.description, ...strings(props.ad.data?.descriptions).slice(1)].filter(Boolean),
+  }
+})
 
 /** Copy fields that break the platform's limits, as last measured by the API. */
 const overLimitFields = computed(() => (props.ad.constraint_violations ?? []).map((item) => item.field))
@@ -237,9 +249,22 @@ function onSaveEdit(next: AdData) {
 
     <!-- Read-only card body (provided by the view) -->
     <slot v-if="!editing" />
+    <section v-if="!editing && searchAdAssets" class="mt-3 space-y-2 text-xs" data-testid="google-rsa-assets">
+      <div v-if="searchAdAssets.headlines.length < 3 || searchAdAssets.descriptions.length < 2" class="text-warning">
+        {{ t('adreview.rsaIncomplete') }}
+      </div>
+      <div v-if="searchAdAssets.headlines.length > 1">
+        <strong>{{ t('adreview.rsaHeadlines') }}</strong>
+        <ul><li v-for="text in searchAdAssets.headlines" :key="text" dir="auto">{{ text }}</li></ul>
+      </div>
+      <div v-if="searchAdAssets.descriptions.length > 1">
+        <strong>{{ t('adreview.rsaDescriptions') }}</strong>
+        <ul><li v-for="text in searchAdAssets.descriptions" :key="text" dir="auto">{{ text }}</li></ul>
+      </div>
+    </section>
 
     <!-- Inline manual edit: limits and CTA options come from the API -->
-    <div v-else data-testid="ad-edit-editor" class="text-start">
+    <div v-if="editing" data-testid="ad-edit-editor" class="text-start">
       <AdCopyEditor
         :ad="toAdData(ad)"
         :platform="ad.platform"

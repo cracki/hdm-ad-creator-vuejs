@@ -41,6 +41,8 @@ export function prettifyPayloadValue(value: string): string {
 const HIDDEN_EXACT_KEYS = new Set([
   'is_real_data',
   'platforms_missing',
+  'has_strategy',
+  'has_deep_analysis',
   'content_hash',
   'task_id',
   // Internal LLM flag leaked to the UI ("Personality Wheel Available: No").

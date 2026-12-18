@@ -23,6 +23,7 @@ export type TranslateFn = (key: never, params?: Record<string, string | number>)
 const DETAIL_CODE_KEYS: Record<string, string> = {
   ad_over_limit: 'error.adOverLimit',
   missing_visual: 'error.missingVisual',
+  platform_unavailable: 'error.platformUnavailable',
   llm_timeout: 'error.llmTimeout',
   rate_limited: 'error.rateLimited',
 }

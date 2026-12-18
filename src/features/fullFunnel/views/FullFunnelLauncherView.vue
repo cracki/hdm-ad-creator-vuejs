@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Rocket, Loader2, AlertCircle, Plus, X, History,
@@ -8,7 +8,7 @@ import Topbar from '@/layout/Topbar.vue'
 import { useI18n, LANGS, type Lang } from '@/shared/utils/i18n'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
-import { useBrands } from '@/features/brands/queries'
+import { useAnalysisRun, useAnalysisRuns, useBrands } from '@/features/brands/queries'
 import { useAutoSelectBrand } from '@/shared/composables/useAutoSelectBrand'
 import { fullFunnelApi } from '../api'
 import FullFunnelCampaignDisplay from '../components/FullFunnelCampaignDisplay.vue'
@@ -30,6 +30,25 @@ const language = ref<Lang>('en')
 const personas = ref<{ name: string; description: string }[]>([
   { name: '', description: '' },
 ])
+const { data: analysisRuns } = useAnalysisRuns(selectedBrandUuid)
+const latestRunUuid = computed(() => analysisRuns.value?.find(run => run.status === 'completed')?.analysis_run_uuid ?? '')
+const { data: latestRun } = useAnalysisRun(selectedBrandUuid, latestRunUuid)
+watch(selectedBrandUuid, (uuid) => {
+  const brand = brands.value?.find(item => item.brand_uuid === uuid)
+  if (brand?.detected_currency) currency.value = brand.detected_currency
+  const detected = LANGS.find(item => item.code === brand?.detected_language)
+  if (detected) language.value = detected.code
+})
+watch(latestRun, (run) => {
+  if (!run || personas.value.some(persona => persona.name.trim() || persona.description.trim())) return
+  const profile = run.brand_profile as { target_audience?: Record<string, unknown> } | null
+  const audience = profile?.target_audience
+  if (!audience) return
+  const seeded = Object.values(audience).flat().filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
+    .map(item => ({ name: String(item.persona_name || item.name || ''), description: String(item.summary || item.description || '') }))
+    .filter(item => item.name.trim())
+  if (seeded.length) personas.value = seeded
+})
 
 const platformList = [
   { id: 'meta', name: 'Meta', icon: '📘' },
@@ -247,6 +266,7 @@ function resetCampaign() {
               <option value="EUR">EUR</option>
               <option value="GBP">GBP</option>
               <option value="AED">AED</option>
+              <option value="IRT">{{ t('camp.currency.IRT') }}</option>
             </select>
           </div>
           <div>

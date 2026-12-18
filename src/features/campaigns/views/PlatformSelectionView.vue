@@ -15,7 +15,7 @@ import { useToast } from '@/shared/composables/useToast'
 import PlatformRecommendationDetails from '../components/PlatformRecommendationDetails.vue'
 import PlatformRecommendationSummary from '../components/PlatformRecommendationSummary.vue'
 import { getPlatformRecommendations } from '../types'
-import type { PlatformRecommendation, PlatformRecommendationsResult } from '../types'
+import type { CampaignAdPlatform, PlatformRecommendation, PlatformRecommendationsResult } from '../types'
 import { campaignStepName, campaignStepBadge } from '../steps'
 
 const route = useRoute()
@@ -79,18 +79,10 @@ async function fetchRecommendation() {
   }
 }
 
-// QA8 (A22): a platform the brand's country cannot run ads on. The cards
-// stay visible with the reason, but cannot be picked unless the user
-// deliberately chooses manually (an Iranian brand has no other platform
-// this cycle).
-const manualOverride = ref(false)
-
-function isUnavailable(key: string): boolean {
-  return recByPlatform.value[key]?.available === false
-}
-
 function isLocked(key: string): boolean {
-  return isUnavailable(key) && !manualOverride.value
+  return campaign.value?.unavailable_platforms?.includes(key as CampaignAdPlatform) === true ||
+    recByPlatform.value[key]?.available === false ||
+    marketAvailability.value?.unavailable_platforms.includes(key as CampaignAdPlatform) === true
 }
 
 // QA8 (C60): pre-select what the AI recommends — once, when nothing is
@@ -112,7 +104,7 @@ const isAlreadySaved = computed(() => savedPlatforms.value.length > 0)
 watch([activeRecs, savedPlatforms, isPrereqMet], ([recs, saved, ready]) => {
   if (!ready || saved.length || userTouched.value || preselectedFor.value) return
   const suggested = (recs?.recommendations ?? [])
-    .filter((rec) => rec.recommended && rec.available !== false)
+    .filter((rec) => rec.recommended && !isLocked(rec.platform))
     .map((rec) => rec.platform)
   if (!suggested.length) return
   selected.value = new Set(suggested)
@@ -139,7 +131,7 @@ function isPlatformCompleted(key: string): boolean {
 }
 
 async function savePlatforms() {
-  const platformsToSave = Array.from(selected.value)
+  const platformsToSave = Array.from(selected.value).filter((platform) => !isLocked(platform))
   if (platformsToSave.length === 0) return
 
   const opKey = `${campaignUuid.value}:platform-selection`
@@ -329,21 +321,12 @@ function goNext() {
 
         <!-- QA8 (A22): platforms this brand's country cannot run ads on -->
         <div
-          v-if="marketAvailability"
+          v-if="marketAvailability || campaign?.unavailable_platforms?.length"
           data-testid="platform-market-availability"
           class="surface-card p-4 mb-4 border-warning/40 space-y-2"
         >
           <div class="text-sm font-medium">{{ t('platform.unavailableTitle') }}</div>
-          <div class="text-xs text-muted-foreground leading-relaxed">{{ marketAvailability.note }}</div>
-          <button
-            v-if="marketAvailability.all_unavailable"
-            type="button"
-            data-testid="platform-manual-override"
-            class="h-8 px-3 rounded-lg border border-border/60 text-xs font-medium hover:bg-overlay-subtle transition"
-            @click="manualOverride = !manualOverride"
-          >
-            {{ manualOverride ? t('platform.manualOverrideOff') : t('platform.manualOverrideOn') }}
-          </button>
+          <div class="text-xs text-muted-foreground leading-relaxed">{{ marketAvailability?.note || t('error.platformUnavailable') }}</div>
         </div>
 
         <!-- Selection (editing mode) -->
@@ -374,7 +357,7 @@ function goNext() {
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-sm font-medium">{{ p.label }}</span>
                   <span
-                    v-if="recByPlatform[p.key]?.recommended"
+                    v-if="recByPlatform[p.key]?.recommended && !isLocked(p.key)"
                     data-testid="platform-ai-suggested"
                     class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary"
                   >

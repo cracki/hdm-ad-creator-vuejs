@@ -301,10 +301,7 @@ describe('PlatformSelectionView — pre-selected recommendation and market avail
     await wrapper.find('[data-testid="platform-card-google"]').trigger('click')
     expect(wrapper.find('[data-testid="platform-card-google"]').classes()).not.toContain(selectedBorder)
 
-    // …until the user explicitly chooses manually.
-    await wrapper.find('[data-testid="platform-manual-override"]').trigger('click')
-    await wrapper.find('[data-testid="platform-card-google"]').trigger('click')
-    expect(wrapper.find('[data-testid="platform-card-google"]').classes()).toContain(selectedBorder)
+    expect(wrapper.find('[data-testid="platform-manual-override"]').exists()).toBe(false)
   })
 
   it('does not pre-select a platform that cannot run even if the model recommended it', async () => {

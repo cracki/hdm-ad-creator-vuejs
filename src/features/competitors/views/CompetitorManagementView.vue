@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Competitor } from '../types'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Topbar from '@/layout/Topbar.vue'
@@ -28,6 +29,12 @@ const toast = useToast()
 
 const brandUuid = computed(() => route.params.brandUuid as string)
 const { data: competitors, isLoading } = useCompetitors(brandUuid)
+
+function analysisStatus(competitor: Competitor): 'analyzed' | 'failed' | 'pending' {
+  const record = competitor.analysis_record
+  if (record?.last_analysis_status === 'error' || record?.last_analysis?.error) return 'failed'
+  return record?.last_analysis && Object.keys(record.last_analysis).length ? 'analyzed' : 'pending'
+}
 const createMutation = useCreateCompetitor(brandUuid)
 const deleteMutation = useDeleteCompetitor(brandUuid)
 const analyzeMutation = useAnalyzeCompetitor(brandUuid)
@@ -47,9 +54,8 @@ const expandedCompetitor = computed(() =>
 )
 
 const lastAnalysis = computed(() => {
-  const record = expandedCompetitor.value?.analysis_record
-  if (!record?.last_analysis || typeof record.last_analysis !== 'object') return null
-  return record.last_analysis
+  const comp = expandedCompetitor.value
+  return comp && analysisStatus(comp) === 'analyzed' ? comp.analysis_record?.last_analysis ?? null : null
 })
 
 async function handleAdd() {
@@ -99,7 +105,7 @@ function toggleExpand(uuid: string) {
 const stats = computed(() => {
   const list = competitors.value ?? []
   const direct = list.filter((c: any) => c.is_direct).length
-  const analyzed = list.filter((c: any) => c.analysis_record?.last_analysis).length
+  const analyzed = list.filter((c) => analysisStatus(c) === 'analyzed').length
   return { total: list.length, direct, indirect: list.length - direct, analyzed }
 })
 
@@ -311,11 +317,11 @@ setActions([
               <span :class="['text-[10px] font-medium px-2 py-0.5 rounded-full', comp.is_direct ? 'bg-orange-500/10 text-orange-300 border border-orange-500/20' : 'bg-blue-500/10 text-blue-300 border border-blue-500/20']">
                 {{ comp.is_direct ? t('competitors.direct') : t('competitors.indirect') }}
               </span>
-              <span v-if="comp.analysis_record?.last_analysis" class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-success/10 text-success border border-success/20">
+              <span v-if="analysisStatus(comp) === 'analyzed'" class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-success/10 text-success border border-success/20">
                 <CheckCircle2 class="h-2.5 w-2.5" /> {{ t('competitors.analyzed') }}
               </span>
               <span v-else class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-overlay-light text-muted-foreground border border-border/30">
-                {{ t('competitors.pending') }}
+                {{ t(analysisStatus(comp) === 'failed' ? 'competitors.analysisFailed' : 'competitors.pending') }}
               </span>
             </div>
 
@@ -330,7 +336,7 @@ setActions([
               <span :class="['text-[10px] font-medium px-2 py-0.5 rounded-full', comp.is_direct ? 'bg-orange-500/10 text-orange-300' : 'bg-blue-500/10 text-blue-300']">
                 {{ comp.is_direct ? t('competitors.direct') : t('competitors.indirect') }}
               </span>
-              <span v-if="comp.analysis_record?.last_analysis" class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-success/10 text-success">
+              <span v-if="analysisStatus(comp) === 'analyzed'" class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-success/10 text-success">
                 <CheckCircle2 class="h-2.5 w-2.5" /> {{ t('competitors.analyzed') }}
               </span>
             </div>

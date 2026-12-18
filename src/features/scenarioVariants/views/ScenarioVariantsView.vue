@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, type Ref } from 'vue'
+import { ref, computed, watch, type Ref } from 'vue'
 import {
   Grid3X3, Download, Loader2, AlertCircle, Check, RefreshCw,
   Sparkles, Users, Palette, Smartphone, Bookmark, Image as ImageIcon,
@@ -10,7 +10,7 @@ import { apiErrorMessage } from '@/shared/api/errors'
 import { usePageActions } from '@/shared/composables/usePageActions'
 import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
 import { exportCsv } from '@/shared/utils/csv'
-import { useBrands } from '@/features/brands/queries'
+import { useAnalysisRun, useAnalysisRuns, useBrands } from '@/features/brands/queries'
 import { useAutoSelectBrand } from '@/shared/composables/useAutoSelectBrand'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import GuidedAction from '@/shared/components/guided-actions/GuidedAction.vue'
@@ -93,8 +93,27 @@ const selectedIndustry = computed(() => {
 })
 const { data: optionsData, isPending: optionsLoading } = useVariantOptions(selectedIndustry)
 const { data: frameworksData } = useMetaFrameworks()
+const { data: analysisRuns } = useAnalysisRuns(brandUuid)
+const latestRunUuid = computed(() => analysisRuns.value?.find(run => run.status === 'completed')?.analysis_run_uuid ?? '')
+const { data: latestRun } = useAnalysisRun(brandUuid, latestRunUuid)
+const brandAudience = computed<VariantOption[]>(() => {
+  const profile = latestRun.value?.brand_profile as { target_audience?: Record<string, unknown> } | null
+  return Object.values(profile?.target_audience ?? {}).flat().flatMap((item, index) => {
+    if (!item || typeof item !== 'object') return []
+    const persona = item as Record<string, unknown>
+    const name = String(persona.persona_name || persona.name || '')
+    return name ? [{ id: `brand-persona-${index}`, name, description: String(persona.summary || persona.description || '') }] : []
+  })
+})
+watch(brandUuid, (uuid) => {
+  selectedAudiences.value = []
+  const detected = brands.value?.find(item => item.brand_uuid === uuid)?.detected_language
+  const locale = LANGS.find(item => item.code === detected)
+  if (locale) language.value = locale.code
+})
 
 const audienceOptions = computed<VariantOption[]>(() => {
+  if (brandAudience.value.length) return brandAudience.value
   const audiences = optionsData.value?.audiences
   if (!audiences) return []
   return audiences.map(a => ({
@@ -232,6 +251,9 @@ const canGenerate = computed(() =>
 
 async function generate() {
   const audienceNames = selectedAudiences.value.map(id => audienceOptions.value.find(a => a.id === id)?.name ?? id)
+  const audiencePayload = selectedAudiences.value.map((id, index) =>
+    brandAudience.value.find(audience => audience.id === id) ?? audienceNames[index]!,
+  )
   const styleNames = selectedStyles.value.map(id => styleOptions.value.find(s => s.id === id)?.name ?? id)
   const formatNames = selectedFormats.value.map(id => formatOptions.value.find(f => f.id === id)?.name ?? id)
 
@@ -256,7 +278,7 @@ async function generate() {
       brand_uuid: brandUuid.value,
       scenario: 'promotional',
       language: language.value,
-      selected_audiences: audienceNames,
+      selected_audiences: audiencePayload,
       selected_styles: styleNames,
       selected_formats: formatNames,
       selected_meta_frameworks: selectedMetaFrameworks.value.length > 0 ? selectedMetaFrameworks.value : undefined,

@@ -366,6 +366,7 @@ const platformLabels: Record<AIHookPlatform, string> = {
                 view="hooks"
                 :title="hook.hook"
                 :snippet="`${hookTypeLabels[hook.type]} — ${t('market.inspiredBy')}: ${hook.inspired_by}`"
+                :angle="hook.creative_brief"
               />
             </div>
           </div>

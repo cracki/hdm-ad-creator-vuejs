@@ -175,6 +175,7 @@ export interface AIHookAnalysis {
 }
 
 export interface AIHook {
+  creative_brief?: string
   hook: string
   type: AIHookType
   inspired_by: string

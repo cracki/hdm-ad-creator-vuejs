@@ -268,6 +268,9 @@ const socialPresence = computed(() => runData.value?.social_presence ?? null)
 const recommendations = computed(() => runData.value?.recommendations ?? null)
 const emotionProfile = computed(() => runData.value?.emotion_profile ?? null)
 const competitiveAnalysis = computed(() => runData.value?.competitive_analysis ?? null)
+const competitorCoverage = computed(() =>
+  competitiveAnalysis.value?.coverage as { identified?: number; analyzed?: number } | undefined,
+)
 
 const activeTab = ref<'overview' | 'social' | 'audience' | 'competitors' | 'insights'>('overview')
 
@@ -553,6 +556,15 @@ setActions([
           <div class="flex items-center gap-2 text-sm font-semibold">
             <BarChart3 class="h-4 w-4 text-primary" /> {{ t('analysis.section.competitive') }}
           </div>
+          <p v-if="competitorCoverage" class="text-sm text-muted-foreground">
+            {{ t('competitors.coverage', {
+              identified: competitorCoverage.identified ?? 0,
+              analyzed: competitorCoverage.analyzed ?? 0,
+            }) }}
+          </p>
+          <p v-if="competitiveAnalysis.discovery_failed" class="text-sm text-warning">
+            {{ t('competitors.discoveryFailed') }}
+          </p>
           <CompetitiveAnalysisRenderer :data="competitiveAnalysis" />
         </div>
         <div v-else class="surface-card p-5 text-center text-muted-foreground text-sm py-8">

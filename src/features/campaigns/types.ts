@@ -80,6 +80,7 @@ export interface Campaign {
    * then applies the same rule here.
    */
   progress?: CampaignProgress
+  unavailable_platforms?: CampaignAdPlatform[]
   context_payload: Record<string, unknown>
   /** Reused brand-analysis data (M-H8); null until the backend computes it. */
   brand_context?: BrandContext | null
@@ -185,7 +186,7 @@ export interface GenerateAdPayload {
   quantity?: number
 }
 
-export type VisualAspectRatio = '1:1' | '2:3' | '3:2' | '4:7' | '7:4'
+export type VisualAspectRatio = '1:1' | '2:3' | '3:2' | '4:7' | '7:4' | '4:5' | '9:16'
 export type VisualQuality = 'auto' | 'low' | 'medium' | 'high'
 export type VisualStatus = 'completed' | 'failed'
 
@@ -258,6 +259,7 @@ export interface PatchAdPayload {
 }
 
 export interface RefineAdPayload {
+  replacement?: boolean
   feedback: string
 }
 
@@ -830,7 +832,7 @@ function planNumber(value: unknown): number | null {
 }
 
 /** Whole percents summing to 100; the largest takes the rounding remainder. */
-function planPercents(weights: Record<string, number>): Record<string, number> {
+export function planPercents(weights: Record<string, number>): Record<string, number> {
   const keys = Object.keys(weights)
   const total = keys.reduce((sum, key) => sum + Math.max(0, weights[key]), 0)
   const base = keys.map((key) => ({ key, value: total > 0 ? (Math.max(0, weights[key]) / total) * 100 : 100 / keys.length }))

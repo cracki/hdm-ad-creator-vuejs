@@ -3,32 +3,19 @@ import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
 import { readFileSync } from 'node:fs'
-import { execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf-8'))
 const version = pkg.version
-// QA5-تازه۶: the CI/CD-injected commit wins when present (the build machine
-// may not have git history, e.g. a docker build context or a shallow clone);
-// only then fall back to the local git rev-parse, "unknown" as the last resort.
-// QA8 (C58): SOURCE_COMMIT is what the deployment platform injects as a build
-// argument ("Source commit availability: Available during build"). A static
-// VITE_GIT_COMMIT set once by hand used to override it forever, so the footer
-// kept reporting a commit from four releases earlier.
-const envCommit = (
-  process.env.VITE_GIT_COMMIT ??
-  process.env.SOURCE_COMMIT ??
-  ''
-).trim()
-let commitHash = 'unknown'
-if (envCommit) {
-  commitHash = envCommit
-} else {
+function localCommit(): string {
   try {
-    commitHash = execSync('git rev-parse --short HEAD').toString().trim()
+    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
   } catch {
-    commitHash = 'unknown'
+    return ''
   }
 }
+const gitSha = (value?: string) => /^[a-f0-9]{7,40}$/i.test(value?.trim() ?? '') ? value!.trim() : ''
+const commitHash = gitSha(process.env.SOURCE_COMMIT) || localCommit() || gitSha(process.env.VITE_GIT_COMMIT) || 'unknown'
 const builtAt = new Date().toISOString()
 
 /**

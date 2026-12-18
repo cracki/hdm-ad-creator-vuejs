@@ -10,7 +10,7 @@ import { useIndustries, useCreateBrand, useUpdateBrand, useBrand, useBrandAssets
 import { brandsApi } from '@/features/brands/api'
 import {
   Globe, Building2, MapPin, Upload, Palette, ArrowRight, ArrowLeft,
-  Check, Sparkles, Facebook, Instagram, Linkedin, Youtube, X, ScanSearch, AlertTriangle,
+  Check, Sparkles, Facebook, Instagram, Linkedin, Youtube, Send, Video, X, ScanSearch, AlertTriangle,
 } from 'lucide-vue-next'
 import type { TKey } from '@/shared/utils/translations'
 import type { BrandScanResult, ScanConfidence, ScanDetectedField } from '@/features/brands/types'
@@ -77,6 +77,8 @@ const form = ref({
 
 const socialLinks = ref<Record<string, string>>({
   facebook: '',
+  telegram: '',
+  aparat: '',
   instagram: '',
   linkedin: '',
   youtube: '',
@@ -94,7 +96,7 @@ watch(existingBrand, (brand) => {
 
 watch(existingSocialMedia, (profiles) => {
   if (profiles && isEdit.value) {
-    const links: Record<string, string> = { facebook: '', instagram: '', linkedin: '', youtube: '' }
+    const links: Record<string, string> = { facebook: '', instagram: '', linkedin: '', youtube: '', telegram: '', aparat: '' }
     for (const p of profiles) {
       if (p.platform in links) {
         links[p.platform] = p.profile_url || ''
@@ -612,7 +614,7 @@ async function handleSubmit() {
           <div>
             <span class="text-xs font-medium text-muted-foreground mb-2 block">{{ t('newbrand.social') }}</span>
             <div class="grid md:grid-cols-2 gap-3">
-              <div v-for="(platform, key) in { facebook: Facebook, instagram: Instagram, linkedin: Linkedin, youtube: Youtube }" :key="key" class="flex items-center gap-2 px-3 h-10 rounded-lg bg-overlay-subtle border border-border/70">
+              <div v-for="(platform, key) in { facebook: Facebook, instagram: Instagram, linkedin: Linkedin, youtube: Youtube, telegram: Send, aparat: Video }" :key="key" class="flex items-center gap-2 px-3 h-10 rounded-lg bg-overlay-subtle border border-border/70">
                 <component :is="platform" class="h-3.5 w-3.5 text-muted-foreground" />
                 <input v-model="socialLinks[key]" :placeholder="`${key.charAt(0).toUpperCase() + key.slice(1)} URL`" class="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/60" @input="markUserEdited(`social:${key}`)" />
               </div>

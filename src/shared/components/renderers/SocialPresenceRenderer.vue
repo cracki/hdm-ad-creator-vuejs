@@ -36,6 +36,8 @@ const PLATFORM_CONFIG: Record<string, { label: string; icon: any }> = {
   linkedin: { label: 'LinkedIn', icon: Linkedin },
   tiktok: { label: 'TikTok', icon: Music2 },
   threads: { label: 'Threads', icon: MessageSquare },
+  telegram: { label: 'Telegram', icon: MessageSquare },
+  aparat: { label: 'Aparat', icon: Youtube },
   pinterest: { label: 'Pinterest', icon: Globe },
 }
 
@@ -55,7 +57,8 @@ const platforms = computed<PlatformTab[]>(() => {
         icon: cfg.icon,
         status: typeof data.status === 'string' ? data.status : 'unknown',
         url: typeof data.url === 'string' ? data.url : null,
-        content: typeof data.analysis === 'object' && data.analysis ? data.analysis as Record<string, unknown> : data,
+        content: typeof data.analysis === 'object' && data.analysis ? data.analysis as Record<string, unknown>
+          : typeof data.strategy === 'object' && data.strategy ? data.strategy as Record<string, unknown> : data,
         contentThemes: data.content_themes ?? null,
       }
     })

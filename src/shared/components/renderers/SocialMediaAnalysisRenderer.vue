@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { payloadLabelKey, shouldHidePayloadEntry } from '@/shared/utils/payloadDisplay'
 
 const { t } = useI18n()
 import { exportCsv } from '@/shared/utils/csv'
@@ -29,6 +30,8 @@ interface Section {
 }
 
 function formatLabel(key: string): string {
+  const knownLabel = payloadLabelKey(key)
+  if (knownLabel) return t(knownLabel)
   return key
     .replace(/_/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -181,8 +184,16 @@ const analysisSections = computed<Section[]>(() => {
 
   if (!analysis) analysis = d
 
+  const metadata = ['handler', 'platform', 'profile_url', 'data_source', 'status', 'analysis_quality']
+  const seen = new Set<string>()
   return Object.entries(analysis)
-    .filter(([k, v]) => v !== null && v !== undefined && k !== 'handler' && k !== 'platform' && k !== 'profile_url')
+    .filter(([k, v]) => {
+      if (metadata.includes(k) || shouldHidePayloadEntry(k, v)) return false
+      const serialized = JSON.stringify(v)
+      if (seen.has(serialized)) return false
+      seen.add(serialized)
+      return true
+    })
     .map(([key, value]) => ({
       key,
       label: formatLabel(key),

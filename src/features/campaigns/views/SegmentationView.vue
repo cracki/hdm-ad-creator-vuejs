@@ -20,7 +20,7 @@ import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
 import { useNormalizeResponse } from '@/shared/composables/useNormalizeResponse'
 import { operationManager } from '@/infrastructure/operations/operationManager'
 import { exportSegmentation } from '@/shared/utils/exportStep'
-import { composeLocation, resolveTargetMarket, campaignSelectedServices, type TargetMarket } from '../types'
+import { composeLocation, resolveTargetMarket, campaignSelectedServices, type Campaign, type CampaignStep, type TargetMarket } from '../types'
 import { campaignStepName, campaignStepBadge } from '../steps'
 
 const route = useRoute()
@@ -107,7 +107,17 @@ watch(
 )
 
 const opKey = computed(() => `${campaignUuid.value}:segmentation`)
-const { data: result, loading, error, run } = useAsyncOperation<any>()
+const { data: result, loading, error, run } = useAsyncOperation<any>({ timeout: 31 * 60_000 })
+
+watch(() => (campaign.value as (Campaign & { latest_steps?: { segmentation?: CampaignStep } }) | undefined)
+  ?.latest_steps?.segmentation, (step) => {
+  if (!step || !['pending', 'running'].includes(step.status) || loading.value) return
+  void run(async (signal) => {
+    const response = await campaignsApi.waitForSegmentation(campaignUuid.value, step.campaign_step_uuid, signal)
+    queryClient.invalidateQueries({ queryKey: ['campaigns', campaignUuid] })
+    return response.data
+  })
+}, { immediate: true })
 
 const stepData = computed(() => {
   if (result.value?.step) return result.value.step
@@ -222,8 +232,7 @@ async function runSegmentation(feedback?: string | Event) {
   if (!operationManager.canStart(opKey.value)) return
   operationManager.start(opKey.value)
   try {
-    const runResult = await run(async () => {
-      const { campaignsApi } = await import('../api')
+    const runResult = await run(async (signal) => {
       const res = await campaignsApi.runSegmentation(campaignUuid.value, {
         business_type: businessType.value || undefined,
         location: composeLocation(targetMarket.value) || undefined,
@@ -235,22 +244,7 @@ async function runSegmentation(feedback?: string | Event) {
         // otherwise omit so the backend leaves any stored selection untouched.
         personas: personasPayload(),
         refinement_feedback: refinementFeedback,
-      })
-      const payload = res.data?.step?.response_payload as any
-      const rawSegments: any[] = payload?.data?.segments
-        ?? payload?.segments ?? []
-      const segments = rawSegments.map((s: any) => ({
-        ...s,
-        persona_name: s.persona_name || s.name || '',
-      }))
-      if (segments.length) {
-        await campaignsApi.update(campaignUuid.value, {
-          context_payload: {
-            ...((campaign.value as any)?.context_payload ?? {}),
-            segmentation_data: { segments },
-          },
-        })
-      }
+      }, { signal })
       return res.data
     })
     // Keep the page live after a run/refine (MOM): refetch the campaign so
@@ -394,7 +388,7 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
         </div>
 
         <!-- Error -->
-        <ErrorState v-if="error" :message="error" :retry-label="t('seg.retry')" class="mb-6" @retry="runSegmentation" />
+        <ErrorState v-if="error" :message="error === 'segmentation_failed' ? t('seg.failed') : error === 'segmentation_timeout' ? t('jobTracker.timeout') : error" :retry-label="t('seg.retry')" class="mb-6" @retry="runSegmentation" />
 
         <!-- Results -->
         <div v-if="stepData && !loading">

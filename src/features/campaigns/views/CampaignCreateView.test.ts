@@ -46,7 +46,7 @@ const services = [
 let router: Router
 let queryClient: QueryClient
 
-async function mountView(): Promise<VueWrapper> {
+async function mountView(name = 'QA campaign'): Promise<VueWrapper> {
   const wrapper = mount(CampaignCreateView, {
     global: {
       plugins: [
@@ -57,6 +57,8 @@ async function mountView(): Promise<VueWrapper> {
     },
   })
   await flushPromises()
+  const nameInput = wrapper.find('#campaign-name')
+  if (nameInput.exists()) await nameInput.setValue(name)
   return wrapper
 }
 
@@ -108,7 +110,7 @@ describe('CampaignCreateView — service selection (F14)', () => {
     expect(campaignsApi.create).toHaveBeenCalledTimes(1)
     expect(vi.mocked(campaignsApi.create).mock.calls[0][0]).toEqual({
       brand_uuid: 'b1',
-      name: undefined,
+      name: 'QA campaign',
       language: 'en',
       context_payload: { selected_services: ['SEO', 'Branding'] },
     })
@@ -153,7 +155,7 @@ describe('CampaignCreateView — service selection (F14)', () => {
 
     expect(vi.mocked(campaignsApi.create).mock.calls[0][0]).toEqual({
       brand_uuid: 'b1',
-      name: undefined,
+      name: 'QA campaign',
       language: 'en',
       context_payload: { selected_services: [] },
     })
@@ -198,7 +200,7 @@ describe('CampaignCreateView — total budget + currency (F16)', () => {
     expect(campaignsApi.create).toHaveBeenCalledTimes(1)
     expect(vi.mocked(campaignsApi.create).mock.calls[0][0]).toEqual({
       brand_uuid: 'b1',
-      name: undefined,
+      name: 'QA campaign',
       language: 'en',
       total_budget: 5000,
       currency: 'AED',
