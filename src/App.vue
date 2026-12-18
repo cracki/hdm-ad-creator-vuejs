@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import ToastNotification from '@/shared/components/ToastNotification.vue'
 import ErrorBoundary from '@/shared/components/ErrorBoundary.vue'
 import ProductTourOverlay from '@/shared/components/ProductTourOverlay.vue'
-import ConfettiCelebration from '@/shared/components/ConfettiCelebration.vue'
+import { useConfetti } from '@/shared/composables/useConfetti'
+
+const ConfettiCelebration = defineAsyncComponent(() => import('@/shared/components/ConfettiCelebration.vue'))
+const { active: showConfetti } = useConfetti()
 </script>
 
 <template>
@@ -10,6 +14,6 @@ import ConfettiCelebration from '@/shared/components/ConfettiCelebration.vue'
     <router-view />
   </ErrorBoundary>
   <ToastNotification />
-  <ConfettiCelebration />
+  <ConfettiCelebration v-if="showConfetti" />
   <ProductTourOverlay />
 </template>
