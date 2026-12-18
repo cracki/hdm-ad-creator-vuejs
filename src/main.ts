@@ -20,7 +20,6 @@ import { createPinia } from 'pinia'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import App from './App.vue'
 import router from './infrastructure/router'
-import { registerServiceWorker } from './infrastructure/pwa'
 import { setupProgress } from './infrastructure/progress'
 import './styles.css'
 import './styles/pace.css'
@@ -56,5 +55,3 @@ app.use(VueQueryPlugin, {
 })
 
 app.mount('#app')
-
-registerServiceWorker()

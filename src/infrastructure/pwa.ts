@@ -1,25 +1,27 @@
 const SW_PATH = '/sw.js'
 
-export function registerServiceWorker(): void {
+export async function registerServiceWorker(): Promise<void> {
   if (!('serviceWorker' in navigator)) return
-
-  window.addEventListener('load', async () => {
-    try {
-      const registration = await navigator.serviceWorker.register(SW_PATH, { scope: '/' })
-      registration.addEventListener('updatefound', () => {
-        const newWorker = registration.installing
-        if (newWorker) {
-          newWorker.addEventListener('statechange', () => {
-            if (newWorker.state === 'activated') {
-              // New content is available — could show a toast
-            }
-          })
-        }
-      })
-    } catch {
-      // SW registration failed — non-critical
-    }
-  })
+  const worker = navigator.serviceWorker
+  let onControl: () => void = () => {}
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  try {
+    const controlled = new Promise<void>((resolve) => {
+      onControl = () => { if (worker.controller) resolve() }
+      worker.addEventListener('controllerchange', onControl)
+      onControl()
+    })
+    const registration = worker.register(SW_PATH, { scope: '/' }).then(() => controlled)
+    await Promise.race([
+      registration,
+      new Promise<void>((resolve) => { timeout = setTimeout(resolve, 2000) }),
+    ])
+  } catch {
+    // The application can start on browsers where service workers are blocked.
+  } finally {
+    worker.removeEventListener('controllerchange', onControl)
+    clearTimeout(timeout)
+  }
 }
 
 export function unregisterServiceWorker(): void {
