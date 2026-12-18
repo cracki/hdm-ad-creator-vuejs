@@ -40,9 +40,10 @@ function meaningful(value) {
 
 function sameCommit(deployed, expected) {
   if (!deployed) return false
-  const a = deployed.toLowerCase()
+  const a = String(deployed).toLowerCase()
   const b = String(expected).toLowerCase()
-  return a.startsWith(b) || b.startsWith(a)
+  return /^[0-9a-f]{7,40}$/.test(a) && /^[0-9a-f]{7,40}$/.test(b)
+    && (a.startsWith(b) || b.startsWith(a))
 }
 
 async function fetchJson(url, label) {
@@ -82,6 +83,8 @@ async function backendIdentity(base) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2))
+  const feSha = args['fe-sha']
+  const beSha = args['be-sha']
   if (!args.fe || !args.be) {
     console.error('usage: verify_release.mjs --fe <url> --be <url> [--fe-sha <sha>] [--be-sha <sha>]')
     process.exit(2)
@@ -98,8 +101,8 @@ async function main() {
     if (fe.source !== 'version.json' || !fe.builtAt || !Number.isFinite(Date.parse(fe.builtAt))) {
       problems.push('frontend: version.json with a valid build timestamp is required')
     }
-    if (args.feSha && !sameCommit(feCommit, args.feSha)) {
-      problems.push(`frontend: deployed ${feCommit} but expected ${args.feSha}`)
+    if (feSha && !sameCommit(feCommit, feSha)) {
+      problems.push(`frontend: deployed ${feCommit} but expected ${feSha}`)
     }
   } catch (error) {
     problems.push(`frontend: ${error.message}`)
@@ -112,8 +115,8 @@ async function main() {
     if (!be.builtAt || !Number.isFinite(Date.parse(be.builtAt))) {
       problems.push('backend: a valid build_at is required')
     }
-    if (args.beSha && !sameCommit(be.commit, args.beSha)) {
-      problems.push(`backend: deployed ${be.commit} but expected ${args.beSha}`)
+    if (beSha && !sameCommit(be.commit, beSha)) {
+      problems.push(`backend: deployed ${be.commit} but expected ${beSha}`)
     }
     if (!args.allowPendingMigrations && be.migrationsPending !== 0) {
       problems.push(`backend: migrations_pending=${be.migrationsPending} (expected 0)`)
