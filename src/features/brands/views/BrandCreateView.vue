@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import Topbar from '@/layout/Topbar.vue'
 import BrandServicesManager from '../components/BrandServicesManager.vue'
 import { useI18n } from '@/shared/utils/i18n'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { industryLabel } from '@/shared/utils/labels'
 import { useToast } from '@/shared/composables/useToast'
 import { useIndustries, useCreateBrand, useUpdateBrand, useBrand, useBrandAssets, useBrandSocialMedia, useScanWebsite, useStartAnalysis } from '@/features/brands/queries'
@@ -223,6 +224,10 @@ async function handleScan() {
     // defensively, generic fallback last.
     const body = Array.isArray(data) ? { detail: data[0] } : data
     const detail = body?.detail
+    if (body?.detail_code) {
+      scanError.value = apiErrorMessage(e, t, 'newbrand.scan.failed')
+      return
+    }
     scanError.value = body?.website_url?.[0]
       || (Array.isArray(detail) ? detail.join(' ') : typeof detail === 'string' ? detail : '')
       || body?.non_field_errors?.[0]

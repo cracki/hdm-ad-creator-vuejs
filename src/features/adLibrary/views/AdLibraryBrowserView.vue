@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Library, ChevronRight, Sparkles } from 'lucide-vue-next'
 import Topbar from '@/layout/Topbar.vue'
@@ -25,6 +25,13 @@ const { data: anglesData, isLoading: anglesLoading } = useCreativeAngles()
 const { data: stagesData, isLoading: stagesLoading } = useFunnelStages()
 const { data: platformsData, isLoading: platformsLoading } = usePlatformConfigs()
 const { data: runs, isLoading: runsLoading } = useAdLibraryRuns()
+const search = ref('')
+const matchingRuns = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase()
+  return (runs.value ?? []).filter(run => !query ||
+    (run.brand?.company_name ?? t('adlib.standalone')).toLocaleLowerCase().includes(query),
+  )
+})
 
 const angles = computed(() => {
   const d = anglesData.value
@@ -63,11 +70,11 @@ const isLoading = computed(() => anglesLoading.value || stagesLoading.value || p
 
   <main class="flex-1 overflow-y-auto">
     <div class="max-w-6xl mx-auto p-4 sm:p-6 md:p-8">
-      <div v-if="isLoading" class="py-12">
+      <div v-if="isLoading && !runs?.length" class="py-12">
         <AiLoadingAnimation :message="t('adlib.title')" size="sm" />
       </div>
 
-      <template v-else>
+      <div v-else class="flex flex-col [&>section]:order-2">
         <!-- Creative Angles -->
         <section class="mb-8" data-tour="adlib.browser.angles">
           <h3 data-loc="adlib.browser.header-angles" class="text-sm font-semibold mb-3">{{ t('adlib.creativeAngles') }}</h3>
@@ -141,7 +148,7 @@ const isLoading = computed(() => anglesLoading.value || stagesLoading.value || p
         </section>
 
         <!-- Past Runs -->
-        <section data-tour="adlib.browser.results">
+        <section data-tour="adlib.browser.results" style="order: 1" class="mb-8">
           <h3 data-loc="adlib.browser.header-runs" class="text-sm font-semibold mb-3">{{ t('adlib.pastRuns') }}</h3>
           <div v-if="runsLoading" class="py-6">
             <AiLoadingAnimation :message="t('adlib.pastRuns')" size="sm" />
@@ -164,11 +171,15 @@ const isLoading = computed(() => anglesLoading.value || stagesLoading.value || p
             />
           </div>
           <div v-else class="space-y-2">
-            <div
-              v-for="run in runs"
+            <input v-model="search" type="search" :aria-label="t('adlib.searchRuns')"
+              :placeholder="t('adlib.searchRuns')" class="w-full h-9 rounded-lg border border-border/60 px-3 text-sm" />
+            <p v-if="!matchingRuns.length" class="py-3 text-sm text-muted-foreground">{{ t('adlib.noMatchingRuns') }}</p>
+            <button
+              v-for="run in matchingRuns"
               :key="run.ad_library_run_uuid"
+              type="button"
               data-loc="adlib.browser.run-item"
-              class="surface-card p-4 flex items-center gap-3 sm:gap-4 cursor-pointer hover:border-primary/40 transition"
+              class="surface-card w-full p-4 flex items-center gap-3 sm:gap-4 text-start hover:border-primary/40 transition"
               @click="router.push(`/ad-library/runs/${run.ad_library_run_uuid}`)"
             >
               <div class="flex-1 min-w-0">
@@ -192,10 +203,10 @@ const isLoading = computed(() => anglesLoading.value || stagesLoading.value || p
                 {{ run.status }}
               </span>
               <ChevronRight class="h-4 w-4 text-muted-foreground shrink-0" />
-            </div>
+            </button>
           </div>
         </section>
-      </template>
+      </div>
     </div>
   </main>
 </template>

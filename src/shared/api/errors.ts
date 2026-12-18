@@ -24,6 +24,7 @@ const DETAIL_CODE_KEYS: Record<string, string> = {
   ad_over_limit: 'error.adOverLimit',
   missing_visual: 'error.missingVisual',
   platform_unavailable: 'error.platformUnavailable',
+  website_scan_blocked: 'error.websiteScanBlocked',
   llm_timeout: 'error.llmTimeout',
   rate_limited: 'error.rateLimited',
 }
