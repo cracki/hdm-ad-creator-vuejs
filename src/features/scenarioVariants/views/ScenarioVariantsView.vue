@@ -166,6 +166,7 @@ const totalVariants = computed(() => {
   const metaExtra = selectedMetaFrameworks.value.length * selectedAudiences.value.length
   return base + metaExtra
 })
+const requestedVariants = ref(0)
 
 const variants = computed<GeneratedVariant[]>(() => {
   // After visual rendering (F2), the persisted read-back is the freshest
@@ -250,6 +251,7 @@ const canGenerate = computed(() =>
 )
 
 async function generate() {
+  requestedVariants.value = totalVariants.value
   const audienceNames = selectedAudiences.value.map(id => audienceOptions.value.find(a => a.id === id)?.name ?? id)
   const audiencePayload = selectedAudiences.value.map((id, index) =>
     brandAudience.value.find(audience => audience.id === id) ?? audienceNames[index]!,
@@ -549,6 +551,9 @@ setActions([{ label: t('variant.exportCSV'), icon: Download, handler: exportCSV 
       </div>
 
       <!-- Results -->
+      <p v-if="result && !loading && variants.length + metaVariants.length < requestedVariants" class="surface-card p-3 text-sm text-warning">
+        {{ t('variant.partialCount', { created: variants.length + metaVariants.length, expected: requestedVariants }) }}
+      </p>
       <div v-if="variants.length > 0">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h3 class="text-sm font-semibold">{{ variants.length }} {{ t('variant.totalVariants') }}</h3>

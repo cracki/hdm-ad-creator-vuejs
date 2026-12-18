@@ -98,7 +98,7 @@ const adsByStage = computed(() => {
     ;(c.ad_copies as any[]).forEach((group: any) => {
       const ads = group.ads ?? [group]
       ads.forEach((ad: any) => {
-        const stage = ad.funnel_stage ?? 'tofu'
+        const stage = String(ad.funnel_stage ?? group.funnel_stage ?? 'tofu').toLowerCase()
         if (!result[stage]) result[stage] = []
         result[stage].push(ad)
       })
@@ -203,6 +203,16 @@ async function handleExport(format: 'csv' | 'pdf' | 'pptx') {
 }
 
 const totalAds = computed(() => Object.values(adsByStage.value).flat().length)
+const missingAds = computed(() => {
+  const rawPlatforms = props.campaignData?.platforms
+  const platforms = Array.isArray(rawPlatforms)
+    ? rawPlatforms.filter((platform): platform is string => typeof platform === 'string')
+    : []
+  return ['tofu', 'mofu', 'bofu'].filter(stage => !!(funnelStrategies.value as Record<string, unknown> | null)?.[stage])
+    .flatMap(stage => platforms.filter(platform =>
+      !(adsByStage.value[stage] ?? []).some(ad => String(ad.platform).toLowerCase() === platform.toLowerCase()),
+    ).map(platform => `${stage.toUpperCase()} / ${platform}`))
+})
 </script>
 
 <template>
@@ -234,6 +244,9 @@ const totalAds = computed(() => Object.values(adsByStage.value).flat().length)
     </div>
 
     <!-- Tabs -->
+    <p v-if="missingAds.length" class="surface-card p-3 text-sm text-warning">
+      {{ t('funnelLauncher.missingAds', { pairs: missingAds.join('، ') }) }}
+    </p>
     <div class="flex gap-1 bg-overlay-subtle p-1 rounded-lg overflow-x-auto">
       <button
         v-for="tab in tabs" :key="tab.id"
