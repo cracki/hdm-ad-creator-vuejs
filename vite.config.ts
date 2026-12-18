@@ -62,6 +62,12 @@ export default defineConfig({
     },
   },
   build: {
+    modulePreload: {
+      // Let the browser request the entry's imports normally on a cold
+      // connection. Keep route-level preloads for navigations inside the app.
+      resolveDependencies: (_filename, dependencies, { hostType }) =>
+        hostType === 'html' ? [] : dependencies,
+    },
     target: 'esnext',
     sourcemap: true,
   },
