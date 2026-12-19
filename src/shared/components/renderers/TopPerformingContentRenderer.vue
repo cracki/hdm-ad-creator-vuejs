@@ -85,7 +85,11 @@ function getTypeClass(type: string): string {
                   <Globe class="h-2.5 w-2.5" /> {{ item.domain }}
                 </span>
               </div>
-              <div class="text-sm font-medium text-foreground leading-snug">{{ item.title }}</div>
+              <a v-if="/^https?:\/\//i.test(item.url)" :href="item.url" target="_blank" rel="noopener noreferrer"
+                class="block text-sm font-medium text-foreground leading-snug underline decoration-muted-foreground/50">
+                {{ item.title }}
+              </a>
+              <div v-else class="text-sm font-medium text-foreground leading-snug">{{ item.title }}</div>
               <div v-if="item.snippet" class="text-xs text-muted-foreground leading-relaxed line-clamp-2">{{ item.snippet }}</div>
             </div>
           </div>

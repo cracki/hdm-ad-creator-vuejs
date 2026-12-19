@@ -67,7 +67,11 @@ function typeName(key: string): string {
               {{ item.position }}
             </span>
             <div class="min-w-0 flex-1 space-y-1">
-              <div class="text-sm font-medium text-foreground leading-snug truncate">{{ item.title }}</div>
+              <a v-if="/^https?:\/\//i.test(item.url)" :href="item.url" target="_blank" rel="noopener noreferrer"
+                class="block text-sm font-medium text-foreground leading-snug truncate underline decoration-muted-foreground/50">
+                {{ item.title }}
+              </a>
+              <div v-else class="text-sm font-medium text-foreground leading-snug truncate">{{ item.title }}</div>
               <div v-if="item.snippet" class="text-xs text-muted-foreground line-clamp-2">{{ item.snippet }}</div>
               <div class="flex items-center gap-2 flex-wrap">
                 <span v-if="item.domain" class="text-[10px] text-muted-foreground/60 flex items-center gap-0.5">
