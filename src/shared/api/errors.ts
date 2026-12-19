@@ -22,6 +22,7 @@ export type TranslateFn = (key: never, params?: Record<string, string | number>)
 // each takes. A code not listed falls back to the `detail` text.
 const DETAIL_CODE_KEYS: Record<string, string> = {
   ad_over_limit: 'error.adOverLimit',
+  ad_refinement_not_applied: 'error.adRefinementNotApplied',
   missing_visual: 'error.missingVisual',
   platform_unavailable: 'error.platformUnavailable',
   website_scan_blocked: 'error.websiteScanBlocked',

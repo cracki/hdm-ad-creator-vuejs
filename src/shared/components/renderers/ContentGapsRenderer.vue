@@ -14,6 +14,8 @@ const props = defineProps<{
 
 const result = computed(() => props.data as ContentGapsResponse)
 const gaps = computed(() => result.value?.content_gaps ?? [])
+const leadCount = computed(() => gaps.value.filter(item => item.evidence_status === 'research_lead').length)
+const gapCount = computed(() => gaps.value.length - leadCount.value)
 const recommendation = computed(() => result.value?.recommendation)
 
 function scoreColor(score: number): string {
@@ -33,14 +35,23 @@ function scoreLabel(score: number): string {
 }
 
 function contentTypeName(type: string): string {
-  const map: Record<string, string> = {
-    long_form_guide: 'Long-form Guide',
-    comparison_article: 'Comparison Article',
-    pricing_breakdown: 'Pricing Breakdown',
-    faq_page: 'FAQ Page',
-    educational_blog: 'Educational Blog',
+  const map = {
+    long_form_guide: 'gaps.guide',
+    comparison_article: 'gaps.comparison',
+    pricing_breakdown: 'gaps.pricing',
+    faq_page: 'gaps.faq',
+    educational_blog: 'gaps.article',
+  } as const
+  return t(map[type as keyof typeof map] ?? 'gaps.article')
+}
+
+function isSourceLink(url: string): boolean {
+  try {
+    const protocol = new URL(url).protocol
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
   }
-  return map[type] ?? type
 }
 </script>
 
@@ -53,8 +64,12 @@ function contentTypeName(type: string): string {
     </div>
 
     <!-- Gap count -->
-    <div class="text-xs text-muted-foreground">
-      {{ t('gaps.found') }} <span class="font-semibold text-foreground">{{ gaps.length }}</span> {{ t('gaps.gapsLabel') }}
+    <p v-if="result.search_status === 'partial'" class="text-xs text-muted-foreground" role="status">
+      {{ t('gaps.partial') }}
+    </p>
+    <div v-if="result.search_status !== 'unavailable'" class="flex flex-wrap gap-3 text-xs text-muted-foreground">
+      <span data-testid="gap-count">{{ t('gaps.limitedCount', { count: gapCount }) }}</span>
+      <span v-if="leadCount" data-testid="lead-count">{{ t('gaps.leadCount', { count: leadCount }) }}</span>
     </div>
 
     <!-- Gap cards -->
@@ -71,8 +86,11 @@ function contentTypeName(type: string): string {
             </span>
             <div class="min-w-0">
               <div class="text-sm font-medium text-foreground leading-snug">{{ gap.topic }}</div>
-              <div v-if="gap.suggested_content_type" class="mt-1">
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-overlay-light text-muted-foreground">
+              <div class="mt-1 flex flex-wrap gap-1">
+                <span v-if="gap.evidence_status" class="text-[10px] px-1.5 py-0.5 rounded bg-overlay-light text-muted-foreground">
+                  {{ t(gap.evidence_status === 'research_lead' ? 'gaps.researchLead' : 'gaps.limited') }}
+                </span>
+                <span v-if="gap.suggested_content_type" class="text-[10px] px-1.5 py-0.5 rounded bg-overlay-light text-muted-foreground">
                   {{ contentTypeName(gap.suggested_content_type) }}
                 </span>
               </div>
@@ -80,7 +98,7 @@ function contentTypeName(type: string): string {
           </div>
 
           <!-- Opportunity score -->
-          <div class="shrink-0 text-center space-y-1">
+          <div v-if="gap.evidence_status !== 'research_lead'" class="shrink-0 text-center space-y-1">
             <div :class="['text-lg font-bold', scoreColor(gap.opportunity_score)]">{{ gap.opportunity_score }}</div>
             <div class="w-14 h-1 rounded-full bg-overlay-subtle overflow-hidden">
               <div class="h-full rounded-full bg-[image:var(--gradient-brand)]" :style="{ width: scoreBarWidth(gap.opportunity_score) }" />
@@ -104,7 +122,8 @@ function contentTypeName(type: string): string {
             class="flex items-center gap-1.5 text-xs text-muted-foreground"
           >
             <ExternalLink class="h-2.5 w-2.5 shrink-0" />
-            <span class="truncate">{{ r.title }}</span>
+            <a v-if="isSourceLink(r.url)" :href="r.url" target="_blank" rel="noopener noreferrer" class="truncate hover:underline">{{ r.title }}</a>
+            <span v-else class="truncate">{{ r.title }}</span>
           </div>
         </div>
 

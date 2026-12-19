@@ -6,6 +6,7 @@ import AdCopyEditor from '@/shared/components/AdCopyEditor.vue'
 import type { AdData } from '@/shared/components/AdPreview.vue'
 import { useI18n } from '@/shared/utils/i18n'
 import { useToast } from '@/shared/composables/useToast'
+import { apiErrorMessage } from '@/shared/api/errors'
 import { useReviewAd, usePatchAd, useRefineAd } from '../queries'
 import { getAdCopy } from '../types'
 import type { CampaignAd, PatchAdPayload } from '../types'
@@ -138,7 +139,7 @@ function submitRefine() {
         toast.success(t('adreview.refined'))
         emit('updated', res.ad)
       },
-      onError: () => toast.error(t('adreview.actionFailed')),
+      onError: (error) => toast.error(apiErrorMessage(error, t, 'adreview.actionFailed')),
     },
   )
 }

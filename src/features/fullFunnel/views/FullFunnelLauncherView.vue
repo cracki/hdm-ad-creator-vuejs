@@ -21,6 +21,10 @@ const { data: brands } = useBrands()
 const selectedBrandUuid = ref('')
 useAutoSelectBrand(selectedBrandUuid)
 const selectedPlatforms = ref<string[]>(['meta', 'google'])
+const blockedPlatforms = computed(() =>
+  brands.value?.find(brand => brand.brand_uuid === selectedBrandUuid.value)?.unavailable_full_funnel_platforms ?? [],
+)
+const allowedSelection = computed(() => selectedPlatforms.value.filter(platform => !blockedPlatforms.value.includes(platform)))
 const selectedStages = ref<string[]>(['tofu', 'mofu', 'bofu'])
 const budget = ref(1000)
 const currency = ref('USD')
@@ -69,6 +73,7 @@ const stages = [
 const { data: campaign, loading, error, run } = useAsyncOperation<any>()
 
 function togglePlatform(id: string) {
+  if (blockedPlatforms.value.includes(id)) return
   selectedPlatforms.value = selectedPlatforms.value.includes(id)
     ? selectedPlatforms.value.filter((p) => p !== id)
     : [...selectedPlatforms.value, id]
@@ -82,7 +87,7 @@ function toggleStage(id: string) {
 
 const canGenerate = computed(() =>
   selectedBrandUuid.value.length > 0 &&
-  selectedPlatforms.value.length > 0 &&
+  allowedSelection.value.length > 0 &&
   selectedStages.value.length > 0 &&
   personas.value.some((p) => p.name.trim().length > 0),
 )
@@ -101,7 +106,7 @@ async function generate() {
     const { data } = await fullFunnelApi.run({
       brand_uuid: selectedBrandUuid.value,
       personas: filledPersonas,
-      platforms: selectedPlatforms.value,
+      platforms: allowedSelection.value,
       budget: budget.value,
       currency: currency.value,
       duration_days: duration.value,
@@ -170,10 +175,13 @@ function resetCampaign() {
             <button
               v-for="p in platformList" :key="p.id"
               data-loc="funnel.platform-btn"
+              :disabled="blockedPlatforms.includes(p.id)"
               @click="togglePlatform(p.id)"
               :class="[
                 'p-3 rounded-lg border text-center text-xs transition',
-                selectedPlatforms.includes(p.id)
+                blockedPlatforms.includes(p.id)
+                  ? 'border-border/60 opacity-50 cursor-not-allowed'
+                  : allowedSelection.includes(p.id)
                   ? 'border-primary/60 bg-primary/10'
                   : 'border-border/60 bg-overlay-subtle hover:border-border',
               ]"
@@ -182,6 +190,9 @@ function resetCampaign() {
               <span class="font-medium">{{ p.name }}</span>
             </button>
           </div>
+          <p v-if="blockedPlatforms.length" class="mt-2 text-xs text-muted-foreground" role="status">
+            {{ t('error.platformUnavailable') }}
+          </p>
         </div>
 
         <!-- Language (F22) -->
@@ -310,7 +321,7 @@ function resetCampaign() {
         v-if="campaignData"
         :campaign-data="campaignData"
         :brand-name="brandName"
-        :selected-platforms="selectedPlatforms"
+        :selected-platforms="allowedSelection"
         :currency="currency"
         :budget="budget"
         :duration="duration"

@@ -121,6 +121,7 @@ export interface ContentGapsRequest {
 export interface ContentGapItem {
   topic: string
   opportunity_score: number
+  evidence_status?: 'research_lead' | 'limited_coverage'
   reason: string
   suggested_content_type: string
   top_current_results: { title: string; url: string }[]
@@ -131,6 +132,7 @@ export interface ContentGapsResponse {
   industry: string
   content_gaps: ContentGapItem[]
   total_gaps_found: number
+  search_status?: 'complete' | 'partial' | 'unavailable'
   recommendation: string
 }
 

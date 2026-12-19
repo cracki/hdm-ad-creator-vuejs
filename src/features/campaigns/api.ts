@@ -149,7 +149,7 @@ export const campaignsApi = {
   },
 
   refineAd(uuid: string, adUuid: string, payload: RefineAdPayload): Promise<{ data: AdRefineResult }> {
-    return apiClient.post(`${campaign(uuid)}ads/${adUuid}/refine/`, payload)
+    return apiClient.post(`${campaign(uuid)}ads/${adUuid}/refine/`, payload, { timeout: 180_000 })
   },
 
   approveStep(uuid: string, stepType: CampaignStepType): Promise<{ data: StepApproveResult }> {

@@ -333,6 +333,7 @@ export const translations = {
   'payload.topic_clusters': { en: 'Topic clusters', ar: 'مجموعات المواضيع', fa: 'دسته‌های موضوعی' },
   'payload.content_strategy': { en: 'Content strategy', ar: 'استراتيجية المحتوى', fa: 'استراتژی محتوا' },
   'error.platformUnavailable': { en: 'These platforms do not serve this advertising market.', ar: 'هذه المنصات غير متاحة في سوق الإعلان المحدد.', fa: 'این پلتفرم‌ها در بازار تبلیغاتی انتخاب‌شده در دسترس نیستند.' },
+  'error.adRefinementNotApplied': { en: 'The requested changes could not be verified. Your ad was kept as is.', ar: 'تعذر التحقق من التعديلات المطلوبة. تم الاحتفاظ بإعلانك الحالي.', fa: 'اعمال بازخورد در متن جدید تأیید نشد. نسخهٔ فعلی آگهی حفظ شد.' },
   'error.websiteScanBlocked': { en: 'This site blocked automated scanning. Enter the brand details manually.', ar: 'حظر الموقع الفحص التلقائي. أدخل معلومات العلامة يدوياً.', fa: 'این وب‌سایت اسکن خودکار را مسدود کرده است. اطلاعات برند را دستی وارد کنید.' },
   'competitors.analysisFailed': { en: 'Analysis failed', ar: 'تعذّر التحليل', fa: 'تحلیل ناموفق بود' },
   'competitors.coverage': { en: 'Competitors found: {identified} · Analyzed: {analyzed}', ar: 'المنافسون المكتشفون: {identified} · جرى تحليل: {analyzed}', fa: 'رقبای شناسایی‌شده: {identified} · تحلیل‌شده: {analyzed}' },
@@ -1585,7 +1586,7 @@ export const translations = {
   'topContent.avgPosition': { en: 'Avg. position', ar: 'متوسط الموضع', fa: 'میانگین جایگاه' },
   'topContent.topDomains': { en: 'Top domains', ar: 'النطاقات العليا', fa: 'دامین‌های برتر' },
   'topContent.topPerformers': { en: 'Top Performers', ar: 'الأفضل أداءً', fa: 'برترین‌ها' },
-  'topContent.whyRanks': { en: 'Why it ranks', ar: 'لماذا يتصدر', fa: 'چرا رتبه‌بندی شده' },
+  'topContent.whyRanks': { en: 'Search observation', ar: 'الملاحظة في نتائج البحث', fa: 'مشاهده در نتایج جست‌وجو' },
   'topContent.yourOpportunity': { en: 'Your opportunity', ar: 'فرصتك', fa: 'فرصت شما' },
   'topContent.actionItems': { en: 'Action Items', ar: 'خطوات العمل', fa: 'اقدامات' },
 
@@ -1597,6 +1598,16 @@ export const translations = {
   'gaps.gapsLabel': { en: 'content gaps', ar: 'فجوات محتوى', fa: 'شکاف محتوا' },
   'gaps.currentResults': { en: 'Current top results', ar: 'أفضل النتائج الحالية', fa: 'بهترین نتایج فعلی' },
   'gaps.peopleAsk': { en: 'People also ask', ar: 'يسأل الناس أيضاً', fa: 'سوالات متداول' },
+  'gaps.limitedCount': { en: 'Limited coverage in search: {count}', ar: 'تغطية محدودة في البحث: {count}', fa: 'موضوع با پوشش محدود در جست‌وجو: {count}' },
+  'gaps.leadCount': { en: 'Research leads: {count}', ar: 'مواضيع للتحقق: {count}', fa: 'موضوع پیشنهادی برای بررسی: {count}' },
+  'gaps.limited': { en: 'Limited search coverage', ar: 'تغطية محدودة في البحث', fa: 'پوشش محدود در جست‌وجو' },
+  'gaps.researchLead': { en: 'Research lead', ar: 'موضوع للتحقق', fa: 'موضوع پیشنهادی برای بررسی' },
+  'gaps.partial': { en: 'Some searches did not return results.', ar: 'تعذر الحصول على نتائج بعض الاستعلامات.', fa: 'دریافت نتیجه برای بخشی از جست‌وجوها ممکن نشد.' },
+  'gaps.guide': { en: 'In-depth guide', ar: 'دليل مفصّل', fa: 'راهنمای جامع' },
+  'gaps.comparison': { en: 'Comparison article', ar: 'مقالة مقارنة', fa: 'مقالهٔ مقایسه‌ای' },
+  'gaps.pricing': { en: 'Pricing breakdown', ar: 'تفصيل الأسعار', fa: 'تفکیک هزینه‌ها' },
+  'gaps.faq': { en: 'FAQ page', ar: 'صفحة الأسئلة الشائعة', fa: 'صفحهٔ پرسش‌های متداول' },
+  'gaps.article': { en: 'Educational article', ar: 'مقالة تعليمية', fa: 'مقالهٔ آموزشی' },
 
   // ---------- Intelligence Summary Renderer ----------
   'intelSummary.opportunities': { en: 'Opportunities', ar: 'الفرص', fa: 'فرصت‌ها' },

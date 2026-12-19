@@ -39,6 +39,7 @@ export interface Brand {
   detected_language?: string | null
   detected_country?: string | null
   detected_currency?: string | null
+  unavailable_full_funnel_platforms?: string[]
   created_at: string
   updated_at: string
 }

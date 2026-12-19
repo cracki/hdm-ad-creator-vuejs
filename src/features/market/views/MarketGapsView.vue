@@ -46,7 +46,7 @@ async function runGaps() {
     const res = await gapsMutation.mutateAsync({
       industry: industry.value,
       location: location.value,
-      your_topics: topics.value ? topics.value.split(',').map(s => s.trim()) : undefined,
+      your_topics: topics.value ? topics.value.split(/[,،]/).map(s => s.trim()).filter(Boolean) : undefined,
     })
     gapsResult.value = res.data as unknown as ContentGapsResponse
   } catch (e: any) {
