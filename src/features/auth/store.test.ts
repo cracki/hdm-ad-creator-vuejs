@@ -81,4 +81,19 @@ describe('auth store — single-flight refresh (QA4-P0)', () => {
     expect(localStorage.getItem(AUTH_TOKENS_KEY)).toBeNull()
     expect(store.isInitialized).toBe(true)
   })
+
+  it('retries a transient profile failure without clearing the saved session', async () => {
+    seedRefreshToken()
+    mocks.refreshToken.mockResolvedValue({ data: { access: 'new-access', refresh: 'refresh-2' } })
+    mocks.getUser
+      .mockRejectedValueOnce({ isAxiosError: true, code: 'ERR_NETWORK' })
+      .mockResolvedValueOnce({ data: { email: 'user@test.dev' } })
+
+    const store = useAuthStore()
+    await store.initAuth()
+
+    expect(store.isAuthenticated).toBe(true)
+    expect(localStorage.getItem(AUTH_TOKENS_KEY)).not.toBeNull()
+    expect(mocks.getUser).toHaveBeenCalledTimes(2)
+  })
 })

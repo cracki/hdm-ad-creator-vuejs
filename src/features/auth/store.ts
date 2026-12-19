@@ -150,6 +150,12 @@ let refreshInFlight: Promise<string> | null = null
  */
 let initInFlight: Promise<void> | null = null
 
+function isTemporaryAuthFailure(error: unknown): boolean {
+  const failure = error as { isAxiosError?: boolean; response?: { status?: number } } | null
+  const status = failure?.response?.status
+  return !!failure?.isAxiosError && (status == null || status === 429 || status >= 500)
+}
+
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(null)
   const user = ref<User | null>(null)
@@ -219,16 +225,24 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function runInitAuth() {
-    const refresh = getStoredRefresh()
-    if (!refresh) {
+    const stored = readSession()
+    if (!stored) {
       isInitialized.value = true
       return
     }
     try {
-      await refreshAccessToken()
-      await fetchUser()
-    } catch {
-      logout()
+      // Reuse a still valid access token. A reload or a second tab should
+      // only rotate the refresh token when the API returns 401.
+      if (stored.access) accessToken.value = stored.access
+      else await refreshAccessToken()
+      try {
+        await fetchUser()
+      } catch (error) {
+        if (!isTemporaryAuthFailure(error)) throw error
+        await fetchUser()
+      }
+    } catch (error) {
+      if (!isTemporaryAuthFailure(error)) logout()
     }
     isInitialized.value = true
   }

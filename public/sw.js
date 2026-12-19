@@ -1,5 +1,5 @@
 // Hashed assets may be cached across releases. Navigations always prefer the network.
-const CACHE_NAME = 'hdm-assets-v1.3.0'
+const CACHE_NAME = 'hdm-assets-v1.4.0'
 const RANGE_BYTES = 32 * 1024
 let rangeQueue = Promise.resolve()
 
@@ -14,8 +14,16 @@ self.addEventListener('activate', (event) => {
   })())
 })
 
-async function readAsset(request) {
-  const response = await fetch(request, { signal: AbortSignal.timeout(6500) })
+async function retryTransfer(transfer) {
+  try {
+    return await transfer()
+  } catch {
+    return transfer()
+  }
+}
+
+async function readAsset(request, timeout = 6500) {
+  const response = await fetch(request, { signal: AbortSignal.timeout(timeout) })
   if (!response.ok) return response
   const body = await response.arrayBuffer()
   const headers = new Headers(response.headers)
@@ -40,17 +48,20 @@ async function readRange(url, start, end, total) {
 
 async function recoverAsset(path) {
   const url = '/asset-ranges/' + path.slice('/assets/'.length)
-  const meta = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(8000) })
-  const total = Number(meta.headers.get('Content-Length'))
-  const type = meta.headers.get('Content-Type')
-  if (!meta.ok || !type || !Number.isSafeInteger(total) || total <= 0 || total > 8 * 1024 * 1024) {
-    return Response.error()
-  }
+  const { total, type } = await retryTransfer(async () => {
+    const meta = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(8000) })
+    const total = Number(meta.headers.get('Content-Length'))
+    const type = meta.headers.get('Content-Type')
+    if (!meta.ok || !type || !Number.isSafeInteger(total) || total <= 0 || total > 8 * 1024 * 1024) {
+      throw new Error('Invalid asset metadata')
+    }
+    return { total, type }
+  })
   const bytes = new Uint8Array(total)
   for (let start = 0; start < total; start += RANGE_BYTES) {
     const end = Math.min(start + RANGE_BYTES, total) - 1
     // Keep recovery transfers from contending for the same connection.
-    const range = rangeQueue.then(() => readRange(url, start, end, total))
+    const range = rangeQueue.then(() => retryTransfer(() => readRange(url, start, end, total)))
     rangeQueue = range.catch(() => {})
     bytes.set(await range, start)
   }
@@ -79,7 +90,14 @@ async function serveAsset(request, path) {
 async function serveNavigation(request) {
   const cache = await caches.open(CACHE_NAME)
   try {
-    const response = await fetch(request)
+    const response = await retryTransfer(async () => {
+      const current = await readAsset(request, 7000)
+      if ([502, 503, 504].includes(current.status)) {
+        await current.body?.cancel()
+        throw new Error('Frontend gateway unavailable')
+      }
+      return current
+    })
     if (response.ok) await cache.put(request, response.clone())
     return response
   } catch {

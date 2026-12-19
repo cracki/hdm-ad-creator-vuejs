@@ -44,7 +44,7 @@ function getTypeClass(type: string): string {
           <div class="text-sm font-medium capitalize">{{ patterns.most_common_type[0] }}</div>
           <div class="text-[11px] text-muted-foreground/60">({{ patterns.most_common_type[1] }} {{ t('topContent.occurrences') }})</div>
         </div>
-        <div class="space-y-1">
+        <div v-if="patterns.average_position != null" class="space-y-1">
           <div class="text-[11px] text-muted-foreground">{{ t('topContent.avgPosition') }}</div>
           <div class="text-sm font-medium">#{{ patterns.average_position?.toFixed(1) }}</div>
         </div>

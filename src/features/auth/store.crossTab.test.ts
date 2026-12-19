@@ -92,14 +92,12 @@ describe('auth store — the session is shared by every tab (QA8, A53)', () => {
       AUTH_TOKENS_KEY,
       encode(JSON.stringify({ refresh: 'refresh-1', access: 'access-1' })),
     )
-    mocks.refreshToken.mockResolvedValue({ data: { access: 'access-2', refresh: 'refresh-2' } })
-
     const secondTab = useAuthStore()
     await secondTab.initAuth()
 
     expect(secondTab.isAuthenticated).toBe(true)
-    expect(mocks.refreshToken).toHaveBeenCalledTimes(1)
-    expect(mocks.refreshToken).toHaveBeenCalledWith('refresh-1')
+    expect(secondTab.accessToken).toBe('access-1')
+    expect(mocks.refreshToken).not.toHaveBeenCalled()
   })
 
   it('a session left in sessionStorage by an older build is read and moved', async () => {
@@ -204,7 +202,7 @@ describe('auth store — what another tab does is applied here (QA8, A53)', () =
     mocks.refreshToken.mockResolvedValue({ data: { access: 'access-2', refresh: 'refresh-2' } })
     const store = useAuthStore()
     await store.initAuth()
-    expect(store.accessToken).toBe('access-2')
+    expect(store.accessToken).toBe('access-1')
 
     localStorage.setItem(
       AUTH_TOKENS_KEY,

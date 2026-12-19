@@ -63,8 +63,8 @@ function typeName(key: string): string {
           class="rounded-lg border border-border/30 bg-overlay-subtle p-3 space-y-2"
         >
           <div class="flex items-start gap-2.5">
-            <span class="shrink-0 h-5 w-5 rounded bg-[image:var(--gradient-brand)] text-primary-foreground text-[10px] font-bold grid place-items-center">
-              {{ item.position ?? idx + 1 }}
+            <span v-if="item.position != null" class="shrink-0 h-5 w-5 rounded bg-[image:var(--gradient-brand)] text-primary-foreground text-[10px] font-bold grid place-items-center">
+              {{ item.position }}
             </span>
             <div class="min-w-0 flex-1 space-y-1">
               <div class="text-sm font-medium text-foreground leading-snug truncate">{{ item.title }}</div>

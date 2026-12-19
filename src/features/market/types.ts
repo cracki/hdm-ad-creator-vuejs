@@ -89,7 +89,7 @@ export interface TopPerformer {
   url: string
   snippet: string
   search_query: string
-  position: number
+  position: number | null
   domain: string
   content_type: string
   why_it_ranks: string
@@ -99,7 +99,7 @@ export interface TopPerformer {
 export interface TopPerformingPatterns {
   most_common_type: [string, number] | null
   dominant_domains: string[]
-  average_position: number
+  average_position: number | null
 }
 
 export interface TopPerformingContentResponse {
@@ -142,7 +142,7 @@ export interface ContentOpportunityTopic {
   title: string
   snippet: string
   url: string
-  position: number
+  position: number | null
   query: string
   domain: string
 }
