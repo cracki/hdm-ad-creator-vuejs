@@ -50,6 +50,7 @@ export interface BrandCreatePayload {
   selected_industry_id?: string | null
   location?: string
   brand_color?: string
+  scan_services?: string[]
 }
 
 // ---------- Website auto-scan (POST /brands/scan/) ----------
@@ -114,7 +115,7 @@ export interface BrandServicesResponse {
 
 // ---------- Managed brand services (/brands/{uuid}/services/manage/) ----------
 
-export type ManagedBrandServiceSource = BrandServiceSource | 'manual'
+export type ManagedBrandServiceSource = BrandServiceSource | 'manual' | 'scan' | 'campaign'
 
 export interface ManagedBrandService {
   service_uuid: string

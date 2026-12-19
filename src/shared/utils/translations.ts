@@ -126,6 +126,7 @@ export const translations = {
   'newbrand.scan.resultTitle': { en: 'Detected brand info', ar: 'معلومات العلامة المكتشفة', fa: 'اطلاعات کشف‌شده برند' },
   'newbrand.scan.reviewHint': { en: 'Prefilled below — review and edit before saving.', ar: 'تمت التعبئة أدناه — راجع وحرّر قبل الحفظ.', fa: 'در زیر پر شده — قبل از ذخیره بررسی و ویرایش کنید.' },
   'newbrand.scan.services': { en: 'Services', ar: 'الخدمات', fa: 'خدمات' },
+  'newbrand.scan.servicesToSave': { en: 'Scanned services to save', ar: 'الخدمات المكتشفة المراد حفظها', fa: 'خدمات شناسایی‌شده برای ثبت' },
   'newbrand.scan.language': { en: 'Language', ar: 'اللغة', fa: 'زبان' },
   'newbrand.scan.industryCandidates': { en: 'Industry candidates — tap to select', ar: 'مرشحات الصناعة — اضغط للاختيار', fa: 'گزینه‌های صنعت — برای انتخاب کلیک کنید' },
   'newbrand.scan.warnings': { en: 'Scan warnings', ar: 'تحذيرات الفحص', fa: 'هشدارهای اسکن' },

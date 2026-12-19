@@ -481,6 +481,34 @@ describe('BrandCreateView — website auto-scan (F18)', () => {
     expect(router.currentRoute.value.path).toBe('/brands/b1/analysis/run-1')
   })
 
+  it('lets the user review and save only selected scan services and the Twitter profile', async () => {
+    const detected = scanResponse.data.detected
+    vi.mocked(brandsApi.scanWebsite).mockResolvedValue(scanOf({
+      ...detected,
+      social_profiles: {
+        ...detected.social_profiles,
+        value: [{ platform: 'twitter', url: 'https://twitter.com/filimocom' }],
+      },
+    }))
+    const wrapper = await mountView()
+    await flushPromises()
+    await wrapper.find('[data-testid="website-url-input"]').setValue('https://lumen.test')
+    await wrapper.find('[data-testid="scan-button"]').trigger('click')
+    await flushPromises()
+    await advanceToReview(wrapper)
+
+    const review = wrapper.find('[data-testid="review-scan-services"]')
+    await review.find('input[value="Botox"]').setValue(false)
+    expect(wrapper.find('[data-testid="review-social-twitter"]').text()).toContain('twitter.com/filimocom')
+    await wrapper.find('[data-loc="brands.create.start-btn"]').trigger('click')
+    await flushPromises()
+
+    expect(vi.mocked(brandsApi.create).mock.calls[0][0].scan_services).toEqual(['Facials'])
+    expect(brandsApi.createSocialMedia).toHaveBeenCalledWith(
+      'b1', { platform: 'twitter', profile_url: 'https://twitter.com/filimocom' },
+    )
+  })
+
   it('falls back to the analysis start screen when starting the analysis fails', async () => {
     vi.mocked(brandsApi.scanWebsite).mockResolvedValue(scanResponse)
     vi.mocked(brandsApi.startAnalysis).mockRejectedValue(new Error('boom'))

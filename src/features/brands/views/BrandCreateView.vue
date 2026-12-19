@@ -11,7 +11,7 @@ import { useIndustries, useCreateBrand, useUpdateBrand, useBrand, useBrandAssets
 import { brandsApi } from '@/features/brands/api'
 import {
   Globe, Building2, MapPin, Upload, Palette, ArrowRight, ArrowLeft,
-  Check, Sparkles, Facebook, Instagram, Linkedin, Youtube, Send, Video, X, ScanSearch, AlertTriangle,
+  Check, Sparkles, Facebook, Instagram, Linkedin, Youtube, Send, Video, Twitter, X, ScanSearch, AlertTriangle,
 } from 'lucide-vue-next'
 import type { TKey } from '@/shared/utils/translations'
 import type { BrandScanResult, ScanConfidence, ScanDetectedField } from '@/features/brands/types'
@@ -76,14 +76,9 @@ const form = ref({
   brand_color: '',
 })
 
-const socialLinks = ref<Record<string, string>>({
-  facebook: '',
-  telegram: '',
-  aparat: '',
-  instagram: '',
-  linkedin: '',
-  youtube: '',
-})
+const socialPlatforms = { facebook: Facebook, instagram: Instagram, linkedin: Linkedin, youtube: Youtube, telegram: Send, aparat: Video, twitter: Twitter }
+const emptySocialLinks = () => Object.fromEntries(Object.keys(socialPlatforms).map(platform => [platform, '']))
+const socialLinks = ref<Record<string, string>>(emptySocialLinks())
 
 watch(existingBrand, (brand) => {
   if (brand && isEdit.value) {
@@ -97,7 +92,7 @@ watch(existingBrand, (brand) => {
 
 watch(existingSocialMedia, (profiles) => {
   if (profiles && isEdit.value) {
-    const links: Record<string, string> = { facebook: '', instagram: '', linkedin: '', youtube: '', telegram: '', aparat: '' }
+    const links = emptySocialLinks()
     for (const p of profiles) {
       if (p.platform in links) {
         links[p.platform] = p.profile_url || ''
@@ -119,6 +114,12 @@ watch(existingAssets, (assets) => {
 // ---------- Website auto-scan (F18) ----------
 const scanMutation = useScanWebsite()
 const scanResult = ref<BrandScanResult | null>(null)
+const acceptedScanServices = ref<string[]>([])
+const currentScanServices = computed(() =>
+  normalizeScanUrl(form.value.website_url) === lastScannedUrl.value
+    ? scanResult.value?.detected.services.value ?? []
+    : [],
+)
 const scanError = ref('')
 const scanning = computed(() => scanMutation.isPending.value)
 
@@ -202,6 +203,7 @@ async function handleScan() {
     return
   }
   scanResult.value = null
+  acceptedScanServices.value = []
   try {
     const res = await scanMutation.mutateAsync({ website_url: url })
     // QA5 تست۴-۳: a scan for a DIFFERENT website starts from a clean slate.
@@ -216,6 +218,7 @@ async function handleScan() {
     }
     lastScannedUrl.value = normalizedUrl
     scanResult.value = res.data
+    acceptedScanServices.value = [...new Set(res.data.detected.services.value ?? [])]
     applyScanResult(res.data)
   } catch (e: any) {
     const data = e?.response?.data
@@ -326,12 +329,14 @@ const steps: Array<{ n: number; labelKey: TKey; descKey: TKey }> = [
 async function handleSubmit() {
   error.value = ''
   try {
+    const scanServices = currentScanServices.value.filter(name => acceptedScanServices.value.includes(name))
     const payload = {
       website_url: form.value.website_url,
       company_name: form.value.company_name,
       selected_industry_id: form.value.selected_industry_id,
       location: form.value.location,
       brand_color: form.value.brand_color,
+      ...(scanServices.length ? { scan_services: scanServices } : {}),
     }
     if (isEdit.value) {
       await updateMutation.mutateAsync({ uuid: brandUuid.value, payload })
@@ -619,7 +624,7 @@ async function handleSubmit() {
           <div>
             <span class="text-xs font-medium text-muted-foreground mb-2 block">{{ t('newbrand.social') }}</span>
             <div class="grid md:grid-cols-2 gap-3">
-              <div v-for="(platform, key) in { facebook: Facebook, instagram: Instagram, linkedin: Linkedin, youtube: Youtube, telegram: Send, aparat: Video }" :key="key" class="flex items-center gap-2 px-3 h-10 rounded-lg bg-overlay-subtle border border-border/70">
+              <div v-for="(platform, key) in socialPlatforms" :key="key" class="flex items-center gap-2 px-3 h-10 rounded-lg bg-overlay-subtle border border-border/70">
                 <component :is="platform" class="h-3.5 w-3.5 text-muted-foreground" />
                 <input v-model="socialLinks[key]" :placeholder="`${key.charAt(0).toUpperCase() + key.slice(1)} URL`" class="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/60" @input="markUserEdited(`social:${key}`)" />
               </div>
@@ -669,6 +674,14 @@ async function handleSubmit() {
               <span class="font-medium truncate text-end">{{ url || '—' }}</span>
             </div>
           </div>
+
+          <fieldset v-if="currentScanServices.length" class="rounded-xl border border-border/60 px-4 py-3 space-y-2" data-testid="review-scan-services">
+            <legend class="px-1 text-sm font-medium">{{ t('newbrand.scan.servicesToSave') }}</legend>
+            <label v-for="name in currentScanServices" :key="name" class="flex items-start gap-2 text-sm">
+              <input v-model="acceptedScanServices" type="checkbox" :value="name" class="mt-1 accent-primary" />
+              <span dir="auto">{{ name }}</span>
+            </label>
+          </fieldset>
 
           <div v-if="error" class="text-sm text-destructive">{{ error }}</div>
 
