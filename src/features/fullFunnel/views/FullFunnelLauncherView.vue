@@ -28,6 +28,13 @@ const allowedSelection = computed(() => selectedPlatforms.value.filter(platform 
 const selectedStages = ref<string[]>(['tofu', 'mofu', 'bofu'])
 const budget = ref(1000)
 const currency = ref('USD')
+const brandCurrency = computed(() =>
+  brands.value?.find(brand => brand.brand_uuid === selectedBrandUuid.value)?.detected_currency,
+)
+const currencyOptions = computed(() =>
+  [...new Set(['USD', 'EUR', 'GBP', 'AED', 'IRT', ...(brandCurrency.value ? [brandCurrency.value] : [])])],
+)
+watch(brandCurrency, value => { currency.value = value || 'USD' })
 const duration = ref(30)
 const adsPerStage = ref(3)
 // Output language for the whole one-shot funnel (F22); sent as `language`.
@@ -42,7 +49,6 @@ let audienceSeed: typeof personas.value = []
 watch(selectedBrandUuid, (uuid) => {
   if (personas.value === audienceSeed) personas.value = [{ name: '', description: '' }]
   const brand = brands.value?.find(item => item.brand_uuid === uuid)
-  if (brand?.detected_currency) currency.value = brand.detected_currency
   const detected = LANGS.find(item => item.code === brand?.detected_language)
   if (detected) language.value = detected.code
 })
@@ -276,11 +282,9 @@ function resetCampaign() {
           <div>
             <label class="text-xs font-medium text-muted-foreground block mb-1">{{ t('funnelLauncher.currency') }}</label>
             <select v-model="currency" data-loc="funnel.currency-select" class="w-full h-9 px-3 rounded-lg bg-overlay-subtle border border-border/60 text-sm outline-none">
-              <option value="USD">USD ($)</option>
-              <option value="EUR">EUR</option>
-              <option value="GBP">GBP</option>
-              <option value="AED">AED</option>
-              <option value="IRT">{{ t('camp.currency.IRT') }}</option>
+              <option v-for="code in currencyOptions" :key="code" :value="code">
+                {{ code === 'IRT' ? t('camp.currency.IRT') : code === 'USD' ? 'USD ($)' : code }}
+              </option>
             </select>
           </div>
           <div>
@@ -290,6 +294,7 @@ function resetCampaign() {
           <div>
             <label class="text-xs font-medium text-muted-foreground block mb-1">{{ t('funnelLauncher.adsPerStage') }}</label>
             <select v-model.number="adsPerStage" data-loc="funnel.ads-per-stage-select" class="w-full h-9 px-3 rounded-lg bg-overlay-subtle border border-border/60 text-sm outline-none">
+              <option :value="1">1</option>
               <option :value="2">2</option>
               <option :value="3">3</option>
               <option :value="5">5</option>
