@@ -11,6 +11,7 @@ import { usePageActions } from '@/shared/composables/usePageActions'
 import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
 import { exportCsv } from '@/shared/utils/csv'
 import { useAnalysisRun, useAnalysisRuns, useBrands } from '@/features/brands/queries'
+import { brandPersonasFromAnalysis } from '@/features/brands/utils/brandPersonas'
 import { useAutoSelectBrand } from '@/shared/composables/useAutoSelectBrand'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import GuidedAction from '@/shared/components/guided-actions/GuidedAction.vue'
@@ -96,14 +97,13 @@ const { data: frameworksData } = useMetaFrameworks()
 const { data: analysisRuns } = useAnalysisRuns(brandUuid)
 const latestRunUuid = computed(() => analysisRuns.value?.find(run => run.status === 'completed')?.analysis_run_uuid ?? '')
 const { data: latestRun } = useAnalysisRun(brandUuid, latestRunUuid)
-const brandAudience = computed<VariantOption[]>(() => {
-  const profile = latestRun.value?.brand_profile as { target_audience?: Record<string, unknown> } | null
-  return Object.values(profile?.target_audience ?? {}).flat().flatMap((item, index) => {
-    if (!item || typeof item !== 'object') return []
-    const persona = item as Record<string, unknown>
-    const name = String(persona.persona_name || persona.name || '')
-    return name ? [{ id: `brand-persona-${index}`, name, description: String(persona.summary || persona.description || '') }] : []
-  })
+const brandAudience = computed<VariantOption[]>(() => brandPersonasFromAnalysis(
+  latestRun.value?.brand_profile, { primary: t('payload.primary'), secondary: t('payload.secondary') },
+))
+watch(brandAudience, (options) => {
+  if (options.length) {
+    selectedAudiences.value = selectedAudiences.value.filter(id => options.some(option => option.id === id))
+  }
 })
 watch(brandUuid, (uuid) => {
   selectedAudiences.value = []

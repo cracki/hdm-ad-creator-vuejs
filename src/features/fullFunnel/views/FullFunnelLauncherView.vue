@@ -9,6 +9,7 @@ import { useI18n, LANGS, type Lang } from '@/shared/utils/i18n'
 import AiLoadingAnimation from '@/shared/components/AiLoadingAnimation.vue'
 import { useAsyncOperation } from '@/shared/composables/useAsyncOperation'
 import { useAnalysisRun, useAnalysisRuns, useBrands } from '@/features/brands/queries'
+import { brandPersonasFromAnalysis } from '@/features/brands/utils/brandPersonas'
 import { useAutoSelectBrand } from '@/shared/composables/useAutoSelectBrand'
 import { fullFunnelApi } from '../api'
 import FullFunnelCampaignDisplay from '../components/FullFunnelCampaignDisplay.vue'
@@ -33,7 +34,9 @@ const personas = ref<{ name: string; description: string }[]>([
 const { data: analysisRuns } = useAnalysisRuns(selectedBrandUuid)
 const latestRunUuid = computed(() => analysisRuns.value?.find(run => run.status === 'completed')?.analysis_run_uuid ?? '')
 const { data: latestRun } = useAnalysisRun(selectedBrandUuid, latestRunUuid)
+let audienceSeed: typeof personas.value = []
 watch(selectedBrandUuid, (uuid) => {
+  if (personas.value === audienceSeed) personas.value = [{ name: '', description: '' }]
   const brand = brands.value?.find(item => item.brand_uuid === uuid)
   if (brand?.detected_currency) currency.value = brand.detected_currency
   const detected = LANGS.find(item => item.code === brand?.detected_language)
@@ -41,13 +44,13 @@ watch(selectedBrandUuid, (uuid) => {
 })
 watch(latestRun, (run) => {
   if (!run || personas.value.some(persona => persona.name.trim() || persona.description.trim())) return
-  const profile = run.brand_profile as { target_audience?: Record<string, unknown> } | null
-  const audience = profile?.target_audience
-  if (!audience) return
-  const seeded = Object.values(audience).flat().filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
-    .map(item => ({ name: String(item.persona_name || item.name || ''), description: String(item.summary || item.description || '') }))
-    .filter(item => item.name.trim())
-  if (seeded.length) personas.value = seeded
+  const seeded = brandPersonasFromAnalysis(
+    run.brand_profile, { primary: t('payload.primary'), secondary: t('payload.secondary') },
+  )
+  if (seeded.length) {
+    personas.value = seeded.map(({ name, description }) => ({ name, description }))
+    audienceSeed = personas.value
+  }
 })
 
 const platformList = [
