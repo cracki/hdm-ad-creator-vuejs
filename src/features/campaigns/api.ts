@@ -47,7 +47,7 @@ export const campaignsApi = {
     return apiClient.post(campaigns(), payload)
   },
 
-  update(uuid: string, payload: Partial<CampaignCreatePayload>): Promise<{ data: Campaign }> {
+  update(uuid: string, payload: Partial<CampaignCreatePayload> & { selected_platforms?: string[] }): Promise<{ data: Campaign }> {
     return apiClient.patch(campaign(uuid), payload)
   },
 

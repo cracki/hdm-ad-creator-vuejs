@@ -143,10 +143,7 @@ async function savePlatforms() {
 
   try {
     const { data } = await campaignsApi.update(campaignUuid.value, {
-      context_payload: {
-        ...(campaign.value?.context_payload as any),
-        selected_platforms: platformsToSave,
-      },
+      selected_platforms: platformsToSave,
     })
     queryClient.setQueryData<Campaign>(['campaigns', campaignUuid.value], previous =>
       previous ? { ...previous, ...data } : data,
@@ -177,10 +174,7 @@ async function removePlatform(key: string) {
 
   try {
     await campaignsApi.update(campaignUuid.value, {
-      context_payload: {
-        ...(campaign.value?.context_payload as any),
-        selected_platforms: remaining,
-      },
+      selected_platforms: remaining,
     })
     queryClient.invalidateQueries({ queryKey: ['campaigns', campaignUuid] })
   } catch (e: any) {

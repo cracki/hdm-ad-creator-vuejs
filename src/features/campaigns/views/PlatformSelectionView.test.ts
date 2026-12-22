@@ -304,7 +304,7 @@ describe('PlatformSelectionView — pre-selected recommendation and market avail
     await wrapper.get('[data-loc="campaigns.platform.save-btn"]').trigger('click')
     await flushPromises()
     expect(campaignsApi.update).toHaveBeenCalledWith('c1', {
-      context_payload: { platform_recommendations: blocked, selected_platforms: ['google'] },
+      selected_platforms: ['google'],
     })
     expect(router.currentRoute.value.path).toBe('/campaigns/c1/ads-strategy')
   })
@@ -335,7 +335,7 @@ describe('PlatformSelectionView — pre-selected recommendation and market avail
     await wrapper.get('[data-loc="campaigns.platform.save-btn"]').trigger('click')
     await flushPromises()
     expect(campaignsApi.update).toHaveBeenCalledWith('c1', {
-      context_payload: { selected_platforms: ['meta'] },
+      selected_platforms: ['meta'],
     })
   })
 })
