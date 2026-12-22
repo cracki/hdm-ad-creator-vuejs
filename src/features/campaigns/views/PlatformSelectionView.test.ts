@@ -270,7 +270,7 @@ describe('PlatformSelectionView — pre-selected recommendation and market avail
     expect(wrapper.text()).toContain('LinkedIn Ads')
   })
 
-  it('locks platforms the market cannot run and says why', async () => {
+  it('warns about an unavailable market and saves a manual selection before advancing', async () => {
     const blocked: PlatformRecommendationsResult = {
       ...recResult,
       recommendations: recResult.recommendations.map((rec) => ({
@@ -292,16 +292,21 @@ describe('PlatformSelectionView — pre-selected recommendation and market avail
     const notice = wrapper.find('[data-testid="platform-market-availability"]')
     expect(notice.exists()).toBe(true)
     expect(notice.text()).toContain('Not available for this market')
+    expect(notice.text()).toContain('select these platforms for planning and continue')
     for (const key of ['meta', 'google', 'linkedin']) {
       const card = wrapper.find(`[data-testid="platform-card-${key}"]`)
-      expect(card.attributes('aria-disabled')).toBe('true')
+      expect(card.get('button').attributes('disabled')).toBeUndefined()
       expect(card.classes()).not.toContain(selectedBorder)
     }
-    // Clicking a locked card does nothing…
-    await wrapper.find('[data-testid="platform-card-google"]').trigger('click')
-    expect(wrapper.find('[data-testid="platform-card-google"]').classes()).not.toContain(selectedBorder)
-
-    expect(wrapper.find('[data-testid="platform-manual-override"]').exists()).toBe(false)
+    const google = wrapper.get('[data-testid="platform-card-google"] button')
+    await google.trigger('click')
+    expect(google.attributes('aria-pressed')).toBe('true')
+    await wrapper.get('[data-loc="campaigns.platform.save-btn"]').trigger('click')
+    await flushPromises()
+    expect(campaignsApi.update).toHaveBeenCalledWith('c1', {
+      context_payload: { platform_recommendations: blocked, selected_platforms: ['google'] },
+    })
+    expect(router.currentRoute.value.path).toBe('/campaigns/c1/ads-strategy')
   })
 
   it('does not pre-select a platform that cannot run even if the model recommended it', async () => {
@@ -315,6 +320,22 @@ describe('PlatformSelectionView — pre-selected recommendation and market avail
     const wrapper = await mountView()
 
     expect(wrapper.find('[data-testid="platform-card-meta"]').classes()).not.toContain(selectedBorder)
-    expect(wrapper.find('[data-testid="platform-card-meta"]').attributes('aria-disabled')).toBe('true')
+    expect(wrapper.get('[data-testid="platform-card-meta"] button').attributes('aria-pressed')).toBe('false')
+  })
+
+  it('lets a saved market-restricted selection be replaced in one edit', async () => {
+    mockCampaign(buildCampaign({
+      unavailable_platforms: ['google', 'meta', 'linkedin'],
+      context_payload: { selected_platforms: ['google'] },
+    }))
+    const wrapper = await mountView()
+    await wrapper.get('[data-testid="edit-platform-selection"]').trigger('click')
+    await wrapper.get('[data-testid="platform-card-google"] button').trigger('click')
+    await wrapper.get('[data-testid="platform-card-meta"] button').trigger('click')
+    await wrapper.get('[data-loc="campaigns.platform.save-btn"]').trigger('click')
+    await flushPromises()
+    expect(campaignsApi.update).toHaveBeenCalledWith('c1', {
+      context_payload: { selected_platforms: ['meta'] },
+    })
   })
 })

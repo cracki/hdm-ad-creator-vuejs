@@ -15,7 +15,7 @@ import { useToast } from '@/shared/composables/useToast'
 import PlatformRecommendationDetails from '../components/PlatformRecommendationDetails.vue'
 import PlatformRecommendationSummary from '../components/PlatformRecommendationSummary.vue'
 import { getPlatformRecommendations } from '../types'
-import type { CampaignAdPlatform, PlatformRecommendation, PlatformRecommendationsResult } from '../types'
+import type { Campaign, CampaignAdPlatform, PlatformRecommendation, PlatformRecommendationsResult } from '../types'
 import { campaignStepName, campaignStepBadge } from '../steps'
 
 const route = useRoute()
@@ -79,7 +79,7 @@ async function fetchRecommendation() {
   }
 }
 
-function isLocked(key: string): boolean {
+function isUnavailable(key: string): boolean {
   return campaign.value?.unavailable_platforms?.includes(key as CampaignAdPlatform) === true ||
     recByPlatform.value[key]?.available === false ||
     marketAvailability.value?.unavailable_platforms.includes(key as CampaignAdPlatform) === true
@@ -104,7 +104,7 @@ const isAlreadySaved = computed(() => savedPlatforms.value.length > 0)
 watch([activeRecs, savedPlatforms, isPrereqMet], ([recs, saved, ready]) => {
   if (!ready || saved.length || userTouched.value || preselectedFor.value) return
   const suggested = (recs?.recommendations ?? [])
-    .filter((rec) => rec.recommended && !isLocked(rec.platform))
+    .filter((rec) => rec.recommended && !isUnavailable(rec.platform))
     .map((rec) => rec.platform)
   if (!suggested.length) return
   selected.value = new Set(suggested)
@@ -112,17 +112,18 @@ watch([activeRecs, savedPlatforms, isPrereqMet], ([recs, saved, ready]) => {
 }, { immediate: true })
 
 const saving = ref(false)
+const editing = ref(false)
 const error = ref<string | null>(null)
 
 function togglePlatform(key: string) {
-  if (isLocked(key)) return
+  if (saving.value) return
   userTouched.value = true
   if (selected.value.has(key)) selected.value.delete(key)
   else selected.value.add(key)
 }
 
 function isSelected(key: string): boolean {
-  return selected.value.has(key) || savedPlatforms.value.includes(key)
+  return selected.value.has(key)
 }
 
 function isPlatformCompleted(key: string): boolean {
@@ -131,7 +132,7 @@ function isPlatformCompleted(key: string): boolean {
 }
 
 async function savePlatforms() {
-  const platformsToSave = Array.from(selected.value).filter((platform) => !isLocked(platform))
+  const platformsToSave = Array.from(selected.value)
   if (platformsToSave.length === 0) return
 
   const opKey = `${campaignUuid.value}:platform-selection`
@@ -141,18 +142,22 @@ async function savePlatforms() {
   error.value = null
 
   try {
-    await campaignsApi.update(campaignUuid.value, {
+    const { data } = await campaignsApi.update(campaignUuid.value, {
       context_payload: {
         ...(campaign.value?.context_payload as any),
         selected_platforms: platformsToSave,
       },
     })
+    queryClient.setQueryData<Campaign>(['campaigns', campaignUuid.value], previous =>
+      previous ? { ...previous, ...data } : data,
+    )
     queryClient.invalidateQueries({ queryKey: ['campaigns', campaignUuid] })
     // Advance to the next step on a successful save — matches the
     // "Save & Continue" button label. Without this the view stayed on the
     // selection screen (selected was never cleared, so the "Already saved →
     // Continue" card never rendered) and the user was stuck until a reload.
     selected.value.clear()
+    editing.value = false
     goNext()
   } catch (e: any) {
     error.value = apiErrorMessage(e, t)
@@ -188,6 +193,7 @@ async function removePlatform(key: string) {
 
 function startEditing() {
   selected.value = new Set(savedPlatforms.value)
+  editing.value = true
 }
 
 function goNext() {
@@ -264,8 +270,18 @@ function goNext() {
           />
         </div>
 
+        <div
+          v-if="platforms.some(p => isUnavailable(p.key))"
+          data-testid="platform-market-availability"
+          class="surface-card p-4 mb-4 border-warning/40 space-y-2"
+        >
+          <div class="text-sm font-medium">{{ t('platform.unavailableTitle') }}</div>
+          <div v-if="marketAvailability?.note" class="text-xs text-muted-foreground leading-relaxed">{{ marketAvailability.note }}</div>
+          <div class="text-xs text-muted-foreground leading-relaxed">{{ t('platform.marketWarningContinue') }}</div>
+        </div>
+
         <!-- Already saved -->
-        <div v-if="isAlreadySaved && selected.size === 0" class="surface-card p-8 text-center mb-6">
+        <div v-if="isAlreadySaved && !editing" class="surface-card p-8 text-center mb-6">
           <div class="h-10 w-10 rounded-lg bg-success/15 border border-success/40 grid place-items-center mx-auto mb-3">
             <Check class="h-5 w-5 text-success" />
           </div>
@@ -274,7 +290,7 @@ function goNext() {
             {{ savedPlatforms.map((p) => platforms.find((pl) => pl.key === p)?.label ?? p).join(', ') }}
           </div>
           <div class="flex items-center justify-center gap-3">
-            <button class="h-9 px-4 rounded-lg border border-border/60 text-xs flex items-center gap-1.5 hover:bg-overlay-subtle transition" @click="startEditing">
+            <button class="h-9 px-4 rounded-lg border border-border/60 text-xs flex items-center gap-1.5 hover:bg-overlay-subtle transition" data-testid="edit-platform-selection" @click="startEditing">
               {{ t('platform.edit') }}
             </button>
             <button
@@ -288,7 +304,7 @@ function goNext() {
         </div>
 
         <!-- Saved platforms with remove option (when not editing) -->
-        <div v-if="isAlreadySaved && selected.size === 0" class="space-y-2 mb-6">
+        <div v-if="isAlreadySaved && !editing" class="space-y-2 mb-6">
           <div
             v-for="key in savedPlatforms"
             :key="'saved-' + key"
@@ -319,56 +335,44 @@ function goNext() {
           </div>
         </div>
 
-        <!-- QA8 (A22): platforms this brand's country cannot run ads on -->
-        <div
-          v-if="marketAvailability || campaign?.unavailable_platforms?.length"
-          data-testid="platform-market-availability"
-          class="surface-card p-4 mb-4 border-warning/40 space-y-2"
-        >
-          <div class="text-sm font-medium">{{ t('platform.unavailableTitle') }}</div>
-          <div class="text-xs text-muted-foreground leading-relaxed">{{ marketAvailability?.note || t('error.platformUnavailable') }}</div>
-        </div>
-
         <!-- Selection (editing mode) -->
-        <div v-if="!isAlreadySaved || selected.size > 0" class="space-y-3 mb-6">
+        <div v-if="!isAlreadySaved || editing" class="space-y-3 mb-6">
           <div
             v-for="p in platforms"
             :key="p.key"
             :class="[
-              'surface-card p-4 space-y-2 transition',
-              isLocked(p.key) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer',
+              'surface-card p-4 space-y-2 transition cursor-pointer',
               isSelected(p.key) ? 'border-primary/60' : 'hover:border-primary/30',
             ]"
             data-loc="campaigns.platform.select-card"
             :data-testid="`platform-card-${p.key}`"
-            :aria-disabled="isLocked(p.key)"
             @click="togglePlatform(p.key)"
           >
-            <div class="flex items-center gap-4">
-              <div
+            <button type="button" class="flex w-full items-center gap-4 text-start" :disabled="saving" :aria-pressed="isSelected(p.key)">
+              <span
                 :class="[
                   'h-5 w-5 rounded border-2 grid place-items-center shrink-0 transition',
                   isSelected(p.key) ? 'bg-primary border-primary' : 'border-border/60',
                 ]"
               >
                 <Check v-if="isSelected(p.key)" class="h-3 w-3 text-primary-foreground" />
-              </div>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="flex items-center gap-2 flex-wrap">
                   <span class="text-sm font-medium">{{ p.label }}</span>
                   <span
-                    v-if="recByPlatform[p.key]?.recommended && !isLocked(p.key)"
+                    v-if="recByPlatform[p.key]?.recommended && !isUnavailable(p.key)"
                     data-testid="platform-ai-suggested"
                     class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary"
                   >
                     <Sparkles class="h-2.5 w-2.5" /> {{ t('platform.aiSuggested') }}
                   </span>
-                </div>
-                <div class="text-[11px] text-muted-foreground mt-0.5">{{ p.description }}</div>
-              </div>
-            </div>
-            <div v-if="isLocked(p.key)" class="text-[11px] text-warning" data-testid="platform-unavailable-note">
-              {{ recByPlatform[p.key]?.availability_note || marketAvailability?.note }}
+                </span>
+                <span class="block text-[11px] text-muted-foreground mt-0.5">{{ p.description }}</span>
+              </span>
+            </button>
+            <div v-if="isUnavailable(p.key)" class="text-[11px] text-warning" data-testid="platform-unavailable-note">
+              {{ recByPlatform[p.key]?.availability_note || marketAvailability?.note || t('error.platformUnavailable') }}
             </div>
             <div v-if="recByPlatform[p.key]" @click.stop>
               <PlatformRecommendationDetails :rec="recByPlatform[p.key]" />
@@ -380,7 +384,7 @@ function goNext() {
           <div class="text-sm text-destructive">{{ error }}</div>
         </div>
 
-        <div v-if="!isAlreadySaved || selected.size > 0" class="flex items-center justify-between">
+        <div v-if="!isAlreadySaved || editing" class="flex items-center justify-between">
           <button
             class="h-10 px-4 rounded-lg border border-border/60 text-xs font-medium hover:bg-overlay-subtle transition flex items-center gap-1.5"
             @click="router.push(`/campaigns/${campaignUuid}/content`)"

@@ -465,6 +465,7 @@ export const translations = {
   // QA8 (C60, A22): pre-selected recommendation and platforms a country cannot run
   'platform.aiSuggested': { en: 'AI suggested', ar: 'مقترح بالذكاء الاصطناعي', fa: 'پیشنهاد هوش مصنوعی' },
   'platform.unavailableTitle': { en: 'Not available for this market', ar: 'غير متاح في هذا السوق', fa: 'برای این بازار در دسترس نیست' },
+  'platform.marketWarningContinue': { en: 'You can select these platforms for planning and continue. Check ad delivery eligibility before running ads.', ar: 'يمكنك اختيار هذه المنصات للتخطيط والمتابعة. تحقق من إمكانية عرض الإعلانات قبل تشغيلها.', fa: 'می‌توانید این پلتفرم‌ها را برای برنامه‌ریزی انتخاب کنید و ادامه دهید. پیش از اجرای آگهی، امکان انتشار آن را بررسی کنید.' },
   'platform.manualOverrideOn': { en: 'None of these can run for this brand — choose manually anyway', ar: 'لا يمكن تشغيل أيٍّ منها لهذه العلامة — اختر يدوياً على أي حال', fa: 'هیچ‌کدام برای این برند قابل اجرا نیست — با این حال به‌صورت دستی انتخاب کنید' },
   'platform.manualOverrideOff': { en: 'Back to the recommended choice', ar: 'العودة إلى الخيار الموصى به', fa: 'بازگشت به انتخاب پیشنهادی' },
   'platform.recScore': { en: 'Score', ar: 'النتيجة', fa: 'امتیاز' },
